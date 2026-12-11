@@ -33,7 +33,7 @@ Mục tiêu: từ "demo đẹp" → "công cụ dùng được mỗi ngày".
 - [x] ⭐ **Hover preview** ⏱️S — rê chuột vào chấm → tooltip tên + ảnh (prefetch summary, có cache). *(xong)*
 - [x] ⭐ **Sửa panel che nút ngôn ngữ** ⏱️S — panel mở → dịch controls top-bar sang trái (desktop). *(xong)*
 - [x] ⭐ **i18n UI chrome** ⏱️M — toàn bộ chữ giao diện dịch theo `LANG` (vi/en/fr/ja); tên quốc gia tự localize qua `Intl.DisplayNames`; định dạng năm TCN/BCE/av.J.-C./紀元前. *(xong)*
-- [ ] 💤 **Loading skeleton + retry mạng** ⏱️S — trạng thái tải mượt, nút thử lại khi lỗi.
+- [x] 💤 **Loading skeleton + retry mạng** ⏱️S — trạng thái tải mượt, nút thử lại khi lỗi. *(xong)*
 
 ---
 
@@ -58,7 +58,7 @@ Mục tiêu: giữ chân người dùng và lan toả.
 - [x] ⭐ **Địa điểm nổi bật trong ngày** ⏱️M — card ✨ deterministic theo ngày (bias notability), click bay tới + mở bài; hiện sau onboarding, tự ẩn 15s. *(xong)*
 - [ ] 💤 **Tour có chủ đề** ⏱️L — chuỗi điểm dẫn dắt (Con đường tơ lụa, kỳ quan cổ đại…).
 - [ ] 💤 **Embed widget / iframe** ⏱️M — nhúng globe vào blog/báo.
-- [ ] 💤 **Chia sẻ ảnh cảnh hiện tại** ⏱️M — export PNG có watermark + link.
+- [x] 💤 **Chia sẻ ảnh cảnh hiện tại** ⏱️M — export PNG có watermark + link. *(xong)*
 - [ ] 💤 **Analytics tôn trọng riêng tư** ⏱️S — Plausible/Umami đo lượt dùng.
 
 ---
@@ -66,8 +66,8 @@ Mục tiêu: giữ chân người dùng và lan toả.
 ## 🛠️ Phase 4 — Hạ tầng & chất lượng
 - [ ] ⭐ **Custom domain + Cloudflare Pages** ⏱️S — `wikiglobe.realitech.dev` (cần `wrangler login`).
 - [x] ⭐ **Cancel/debounce request** ⏱️S — AbortController huỷ batch geosearch + query EV cũ khi pan nhanh. *(xong)*
-- [ ] 💤 **localStorage cache theo ô** ⏱️M — pan lại vùng đã xem không gọi lại API.
-- [ ] 💤 **Accessibility + keyboard nav** ⏱️M — điều hướng/đóng panel bằng phím, ARIA.
+- [x] 💤 **localStorage cache theo ô** ⏱️M — pan lại vùng đã xem không gọi lại API. *(xong)*
+- [x] 💤 **Accessibility + keyboard nav** ⏱️M — điều hướng/đóng panel bằng phím, ARIA. *(xong)*
 - [ ] 💤 **Tách build (Vite) nếu phình to** ⏱️M — chỉ khi single-file quá tải; giữ triết lý nhẹ càng lâu càng tốt.
 - [ ] 💤 **Test E2E (Playwright) trong CI** ⏱️M — smoke test mỗi PR.
 
@@ -82,7 +82,7 @@ Mục tiêu: giữ chân người dùng và lan toả.
 
 ---
 
-### 🎯 Đề xuất 3 việc làm tiếp
-1. **localStorage cache theo ô** (M) — pan lại vùng đã xem không gọi lại API; mượt + nhẹ tải Wikipedia/Overpass.
-2. **EV: realtime availability + giá** (L) — moat thương mại thật; cần partnership/API trả phí (OpenChargeMap, hãng sạc).
-3. **Featured có ảnh thumbnail + heatmap cho lớp EV** (M) — tăng chiều sâu trải nghiệm, "lý do quay lại".
+### 🎯 Đề xuất việc làm tiếp
+1. **EV: realtime availability + giá (mở rộng)** (L) — moat thương mại thật; cần partnership/API trả phí (mở rộng ra ngoài TomTom/AFDC).
+2. **Tour có chủ đề** (L) — chuỗi điểm dẫn dắt (Con đường tơ lụa, kỳ quan cổ đại…).
+3. **WebXR nâng cao** (L) — time-slider dạng núm vặt 3D, AR passthrough/để-bàn, multi-user.
