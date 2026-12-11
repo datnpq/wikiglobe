@@ -27,7 +27,7 @@ Mở thẳng `index.html` bằng trình duyệt. Xong.
 ```
 Trình duyệt
  ├─ MapLibre GL v5  → globe + clustering + render
- ├─ Carto dark tiles → basemap vũ trụ
+ ├─ OpenFreeMap Dark (OSM vector) → basemap vũ trụ
  ├─ cities.js (tĩnh)  → tầng văn minh toàn cầu khi zoom xa
  ├─ Wikipedia GeoSearch API (gsbbox, grid-sample) → bài theo khung nhìn khi zoom gần
  └─ Wikipedia REST summary API → nội dung bài khi click
@@ -59,7 +59,7 @@ Xem [ROADMAP.md](ROADMAP.md) cho checklist đầy đủ theo phase.
 
 ## 📚 Nguồn dữ liệu
 - Wikipedia / Wikimedia API — nội dung CC BY-SA.
-- Basemap © OpenStreetMap, © CARTO.
+- Basemap © OpenStreetMap, OpenFreeMap, Esri World Imagery.
 
 ---
 *Realitech — XR/AR/VR. Made by Đạt.*

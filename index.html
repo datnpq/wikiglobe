@@ -4,6 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>WikiGlobe — Tri thức quay vòng quanh Trái Đất</title>
+<meta name="description" content="Explore ~1.5M geotagged Wikipedia articles, historical timelines, knowledge density heatmaps, and EV charging stations on an interactive 3D globe." />
+<meta name="theme-color" content="#16130d" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="WikiGlobe — Knowledge on a 3D Globe" />
+<meta property="og:description" content="Spin the 3D Earth to explore Wikipedia by geography, travel through historical timelines, and locate EV charging stations." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2316130d' stroke='%23cc785c' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='14' ry='28' fill='none' stroke='%23ffd479' stroke-width='2.5' opacity='.85'/%3E%3Cline x1='4' y1='32' x2='60' y2='32' stroke='%23ffd479' stroke-width='2.5' opacity='.85'/%3E%3Ccircle cx='43' cy='21' r='5' fill='%23cc785c'/%3E%3C/svg%3E" />
 <link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
@@ -14,10 +20,7 @@
 <!-- data is read inside map 'load' (after these run), so defer to unblock first paint -->
 <script defer src="cities.js"></script><!-- global "civilization" index (works over file://) -->
 <script defer src="places.js"></script><!-- notable places index (densifies mid-zoom) -->
-<script defer src="events.js"></script><!-- dated history index for the time slider -->
-<script defer src="vn-events.js"></script><!-- curated Vietnamese-history backbone -->
 <script defer src="people.js"></script><!-- curated notable people (birthplaces) -->
-<script defer src="community-ev.js"></script><!-- BYD charging map imported from Google My Maps -->
 <style>
   :root{
     /* Anthropic / Claude palette: warm paper, clay-coral accent, editorial serif */
@@ -26,6 +29,8 @@
     --brand:#f3efe4; --serif:"Newsreader",Georgia,"Times New Roman",serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :is(button,a,[role="button"],[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #q:focus-visible{outline:none}
   /* Phosphor icons: align like an app, kill italics */
   i.ph,i[class^="ph "],i[class*=" ph-"]{font-style:normal;line-height:1;vertical-align:-0.1em;display:inline-block}
   .erows,#panel .body,#countries,#results{-webkit-overflow-scrolling:touch}
@@ -159,11 +164,10 @@
   #onboard.know #doors{display:none}
   #onboard.know h2,#onboard.know p{display:none}
   #onboard.know #ob-know{display:flex;flex-direction:column;align-items:center;gap:18px}
-  /* per-mode chrome: hide cross-mode tools + knowledge legend in EV mode */
+  /* per-mode chrome: hide cross-mode tools + knowledge legend in EV mode, while keeping mode switchers reachable */
   body.mode-ev #legend{display:none}
-  body.mode-ev #exploreItem,body.mode-ev #heatbtn,body.mode-ev #timetoggle,
-  body.mode-ev #evbtn,body.mode-ev #surprise{display:none}
-  body.mode-knowledge #nearbtn,body.mode-knowledge #evbtn{display:none}
+  body.mode-ev #heatbtn,body.mode-ev #timetoggle,body.mode-ev #surprise{display:none}
+  body.mode-knowledge #nearbtn{display:none}
   #xrlink{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:#06121f;
     background:linear-gradient(135deg,var(--accent),var(--accent2));padding:9px 16px;border-radius:999px}
   #xrlink{color:#fff}
@@ -236,6 +240,8 @@
     backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:92vw}
   #featured.show{opacity:1;pointer-events:auto;transform:translateX(-50%)}
   #featured .star{flex:none}
+  #featured .fthumb{display:none;width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;
+    border:1px solid var(--line)}
   #featured .ft{font-size:13px;color:var(--txt);cursor:pointer;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis;max-width:min(60vw,420px)}
   #featured .ft b{color:var(--accent);font-weight:700}
@@ -276,7 +282,9 @@
   #p-loc:empty{display:none}
   #p-loc{margin-top:20px}
   #p-loc .mini{position:relative;width:100%;max-width:236px;aspect-ratio:1;border-radius:12px;
-    overflow:hidden;border:1px solid var(--line);background:#11100c center/100% 100% no-repeat}
+    overflow:hidden;border:1px solid var(--line);background:#11100c}
+  #p-loc .mini-bg{position:absolute;inset:0;background:center/100% 100% no-repeat;
+    filter:invert(1) hue-rotate(180deg) brightness(.72) contrast(1.15) saturate(.6)}
   #p-loc .pin{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
     background:var(--accent);box-shadow:0 0 0 3px rgba(204,120,92,.4),0 0 10px var(--accent)}
   #p-loc .coords{margin-top:8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -291,6 +299,17 @@
     max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #p-nearby .chip:hover{border-color:var(--accent);color:var(--accent)}
   .loading{padding:40px 22px;color:var(--muted);font-size:14px}
+  /* loading skeleton + retry button */
+  .skel{display:flex;flex-direction:column;gap:10px;padding:6px 0}
+  .skel-line{height:13px;border-radius:7px;background:linear-gradient(90deg,rgba(40,34,24,.07) 25%,rgba(40,34,24,.14) 50%,rgba(40,34,24,.07) 75%);
+    background-size:200% 100%;animation:wgskel 1.2s ease-in-out infinite}
+  .skel-line.w90{width:92%} .skel-line.w75{width:76%} .skel-line.w55{width:54%}
+  @keyframes wgskel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .retrybtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-top:12px;
+    padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  .retrybtn:hover{filter:brightness(1.08)}
+  #count.err{cursor:pointer;border-color:var(--accent);color:var(--accent2);font-weight:600}
   /* EV station status badge in the panel */
   .evstatus{display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px}
   .evstatus.ok{color:#0a7d52;background:rgba(22,199,132,.18)}
@@ -386,6 +405,15 @@
     #evlist .erows{padding-bottom:max(10px,env(safe-area-inset-bottom))}
     #panel .body{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
     #evtab{bottom:calc(16px + env(safe-area-inset-bottom))}
+    body.panelopen #evtab{display:none}
+    /* keep timebar uncluttered and non-overflowing on 390px screens */
+    #timebar{padding:10px 12px;gap:8px;bottom:14px}
+    .trow{flex-wrap:wrap;gap:8px 10px}
+    #play{width:34px;height:34px;line-height:34px}
+    #yearlabel{min-width:0;font-size:17px;text-align:left;order:2}
+    #ecount{min-width:0;text-align:left;order:3}
+    #vntoggle{order:1;margin-left:auto}
+    #eraname{flex:1 1 100%;order:4;font-size:12.5px}
   }
 
   /* pulse marker on the selected article */
@@ -428,7 +456,12 @@
     #hint{display:none}
     #menubtn .lbl{display:none}              /* icon-only launcher on phones */
     #menubtn{padding:9px 11px}
-    #legend{display:none}                    /* declutter: theme filter is desktop-only */
+    /* compact scrollable theme filter on mobile instead of hiding it completely */
+    #legend{left:10px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 72px);
+      flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    #legend::-webkit-scrollbar{display:none}
+    #legend .lk{flex:none;padding:4px 9px;font-size:11px;gap:5px}
+    body.panelopen #legend{opacity:0;pointer-events:none}
   }
 </style>
 </head>
@@ -450,7 +483,7 @@
 </div>
 
 <div id="bar">
-  <div id="brand" title="Chọn quốc gia"><span class="dot"></span><span class="txt">WikiGlobe</span><small>tri thức theo địa lý</small></div>
+  <div id="brand" role="button" tabindex="0" title="Chọn quốc gia"><span class="dot"></span><span class="txt">WikiGlobe</span><small>tri thức theo địa lý</small></div>
   <div id="search">
     <div class="field"><span class="ico"><i class="ph ph-magnifying-glass"></i></span>
       <input id="q" type="text" placeholder="Tìm địa điểm…" autocomplete="off"
@@ -459,7 +492,7 @@
   </div>
   <div class="spacer"></div>
   <div id="count">Đang chờ…</div>
-  <button id="menubtn" title="Công cụ"><span class="ico"><i class="ph ph-faders-horizontal"></i></span><span class="lbl"></span></button>
+  <button id="menubtn" aria-expanded="false" aria-controls="menu" title="Công cụ"><span class="ico"><i class="ph ph-faders-horizontal"></i></span><span class="lbl"></span></button>
 </div>
 
 <div id="menu">
@@ -485,8 +518,9 @@
 
 <div id="featured">
   <span class="star"><i class="ph-fill ph-sparkle"></i></span>
-  <span class="ft"></span>
-  <button class="fx" title="Đóng"><i class="ph ph-x"></i></button>
+  <img class="fthumb" alt="">
+  <span class="ft" role="button" tabindex="0"></span>
+  <button class="fx" title="Đóng" aria-label="Đóng"><i class="ph ph-x"></i></button>
 </div>
 
 <div id="legend">
@@ -517,8 +551,8 @@
   <div class="grip"></div>
   <div class="eh"><span class="eht"></span><button class="ehx" title="Đóng"><i class="ph ph-x"></i></button></div>
   <div class="efilters">
-    <button class="chip" data-f="fast"><i class="ph ph-lightning"></i> Nhanh</button>
-    <button class="chip" data-f="free">Free</button>
+    <button class="chip" data-f="fast"><i class="ph ph-lightning"></i> <span class="lbl">Nhanh</span></button>
+    <button class="chip" data-f="free"><span class="lbl">Miễn phí</span></button>
     <button class="chip" data-f="ccs">CCS</button>
     <button class="chip" data-f="type2">Type 2</button>
     <button class="chip" data-f="byd">BYD</button>
@@ -601,7 +635,14 @@ const I18N={
     doorKnowT:'Khám phá tri thức',doorKnowS:'Wikipedia trên quả địa cầu 3D',
     doorEvT:'Tìm trạm sạc EV',doorEvS:'Trạm quanh bạn + chỉ đường',
     brandApp:'Mở app/trang hãng',navWith:'Mở chỉ đường bằng',navCancel:'Huỷ',
-    featuredToday:'Nổi bật hôm nay'},
+    featuredToday:'Nổi bật hôm nay',
+    vrlink:'Mở bản VR — Meta Quest / Pico',retry:'Thử lại',close:'Đóng',shareloc:'Chia sẻ vị trí',
+    brandTitle:'Chọn chế độ / quốc gia',surpriseTitle:'Bay tới một địa danh bất ngờ',
+    heatTitle:'Bản đồ mật độ tri thức',evTitle:'Trạm sạc xe điện',nearTitle:'Trạm sạc quanh tôi',
+    playTitle:'Tự chạy',pauseTitle:'Tạm dừng',vnTitle:'Chỉ hiện sự kiện ở Việt Nam',
+    eraTitle:'Các giai đoạn lịch sử Việt Nam',evListTitle:'Danh sách trạm sạc',yearAria:'Năm',
+    evfast:'Nhanh',evfreeChip:'Miễn phí',evlivezoom:'Zoom gần hơn để tải toàn bộ trạm sạc live',
+    copyFail:'Sao chép liên kết:'},
   en:{tagline:'knowledge by geography',search:'Search a place…',explore:'Discover',sat:'Satellite',heat:'Density',
     timeline:'Timeline',vnonly:'VN only',
     legCity:'City',legHist:'History',legCult:'Culture',legNat:'Nature',legSci:'Science',legPpl:'People',
@@ -626,7 +667,14 @@ const I18N={
     doorKnowT:'Explore knowledge',doorKnowS:'Wikipedia on a 3D globe',
     doorEvT:'Find EV charging',doorEvS:'Stations near you + directions',
     brandApp:'Open operator app/site',navWith:'Open directions with',navCancel:'Cancel',
-    featuredToday:'Today’s highlight'},
+    featuredToday:'Today’s highlight',
+    vrlink:'Open VR mode — Meta Quest / Pico',retry:'Retry',close:'Close',shareloc:'Share location',
+    brandTitle:'Choose mode / country',surpriseTitle:'Fly to a random notable place',
+    heatTitle:'Knowledge density heatmap',evTitle:'EV charging stations',nearTitle:'Charging stations near me',
+    playTitle:'Auto-play',pauseTitle:'Pause',vnTitle:'Show Vietnam events only',
+    eraTitle:'Vietnamese historical periods',evListTitle:'Charging stations list',yearAria:'Year',
+    evfast:'Fast',evfreeChip:'Free',evlivezoom:'Zoom in further to load all live stations',
+    copyFail:'Copy link:'},
   fr:{tagline:'le savoir par la géographie',search:'Rechercher un lieu…',explore:'Explorer',
     sat:'Satellite',heat:'Densité',timeline:'Chronologie',vnonly:'Viêt Nam',
     legCity:'Ville',legHist:'Histoire',legCult:'Culture',legNat:'Nature',legSci:'Science',legPpl:'Personnages',
@@ -651,7 +699,14 @@ const I18N={
     doorKnowT:'Explorer le savoir',doorKnowS:'Wikipédia sur un globe 3D',
     doorEvT:'Bornes de recharge',doorEvS:'Bornes près de vous + itinéraire',
     brandApp:'App/site de l’opérateur',navWith:'Ouvrir l’itinéraire avec',navCancel:'Annuler',
-    featuredToday:'À la une aujourd’hui'},
+    featuredToday:'À la une aujourd’hui',
+    vrlink:'Ouvrir en VR — Meta Quest / Pico',retry:'Réessayer',close:'Fermer',shareloc:'Partager la position',
+    brandTitle:'Choisir un mode / pays',surpriseTitle:'Voler vers un lieu au hasard',
+    heatTitle:'Carte de densité du savoir',evTitle:'Bornes de recharge VE',nearTitle:'Bornes près de moi',
+    playTitle:'Lecture auto',pauseTitle:'Pause',vnTitle:'Événements au Vietnam uniquement',
+    eraTitle:'Périodes de l’histoire du Vietnam',evListTitle:'Liste des bornes',yearAria:'Année',
+    evfast:'Rapide',evfreeChip:'Gratuit',evlivezoom:'Zoomez pour charger toutes les bornes en direct',
+    copyFail:'Copier le lien :'},
   ja:{tagline:'地理でめぐる知識',search:'場所を検索…',explore:'発見',sat:'衛星',heat:'密度',
     timeline:'年表',vnonly:'ベトナム',
     legCity:'都市',legHist:'歴史',legCult:'文化',legNat:'自然',legSci:'科学',legPpl:'人物',
@@ -676,10 +731,69 @@ const I18N={
     doorKnowT:'知識を探索',doorKnowS:'3D地球儀のWikipedia',
     doorEvT:'EV充電を探す',doorEvS:'周辺の充電器 + 経路',
     brandApp:'事業者アプリ/サイト',navWith:'経路を開く',navCancel:'キャンセル',
-    featuredToday:'今日の注目'},
+    featuredToday:'今日の注目',
+    vrlink:'VRモードを開く — Meta Quest / Pico',retry:'再試行',close:'閉じる',shareloc:'位置を共有',
+    brandTitle:'モード・国を選択',surpriseTitle:'ランダムな名所へ移動',
+    heatTitle:'知識密度ヒートマップ',evTitle:'EV充電ステーション',nearTitle:'近くの充電ステーション',
+    playTitle:'自動再生',pauseTitle:'一時停止',vnTitle:'ベトナムの出来事のみ',
+    eraTitle:'ベトナムの歴史区分',evListTitle:'充電ステーション一覧',yearAria:'年',
+    evfast:'急速',evfreeChip:'無料',evlivezoom:'さらに拡大して周辺のライブ充電器を表示',
+    copyFail:'リンクをコピー:'},
 };
 const t =(k)=> (I18N[LANG]||I18N.vi)[k];
 const tf=(k,n)=> t(k).replace('{n}', n.toLocaleString(LANG==='vi'?'vi-VN':LANG));
+const escH=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const safeHttpUrl=u=>(typeof u==='string'&&/^https?:\/\//i.test(u.trim()))?u.trim():'';
+const scriptPromises=new Map();
+function loadScript(src){
+  if(scriptPromises.has(src)) return scriptPromises.get(src);
+  const p=new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src=src; s.onload=res;
+    s.onerror=()=>{ scriptPromises.delete(src); rej(new Error('load '+src)); };
+    document.head.appendChild(s);
+  });
+  scriptPromises.set(src,p);
+  return p;
+}
+async function ensureEventsData(){
+  if(EVENTS.length) return;
+  await Promise.all([loadScript('events.js'),loadScript('vn-events.js')]);
+  EVENTS=[
+    ...((window.WIKIGLOBE_EVENTS&&window.WIKIGLOBE_EVENTS.events)||[]),
+    ...((window.WIKIGLOBE_VN_EVENTS&&window.WIKIGLOBE_VN_EVENTS.events)||[]),
+  ];
+  if(window.WIKIGLOBE_EVENTS){
+    yearSlider.min=window.WIKIGLOBE_EVENTS.minYear;
+    yearSlider.max=window.WIKIGLOBE_EVENTS.maxYear;
+  }
+}
+async function ensureCommunityData(){
+  if(COMMUNITY.length) return;
+  await loadScript('community-ev.js');
+  COMMUNITY=window.WIKIGLOBE_COMMUNITY||[];
+}
+const wgStore={
+  get(ns,key,ttlMs){
+    try{
+      const raw=localStorage.getItem(`wg:${ns}:${key}`);
+      if(!raw) return undefined;
+      const obj=JSON.parse(raw);
+      if(!obj||Date.now()-obj.t>ttlMs){ localStorage.removeItem(`wg:${ns}:${key}`); return undefined; }
+      return obj.v;
+    }catch{ return undefined; }
+  },
+  set(ns,key,val,maxKeys){
+    try{
+      const idxKey=`wg:idx:${ns}`;
+      let idx=[]; try{ idx=JSON.parse(localStorage.getItem(idxKey)||'[]'); }catch{ idx=[]; }
+      idx=idx.filter(k=>k!==key); idx.push(key);
+      while(idx.length>maxKeys){ const old=idx.shift(); localStorage.removeItem(`wg:${ns}:${old}`); }
+      localStorage.setItem(`wg:${ns}:${key}`,JSON.stringify({t:Date.now(),v:val}));
+      localStorage.setItem(idxKey,JSON.stringify(idx));
+    }catch{}
+  }
+};
 function regionName(cc){
   try{ return new Intl.DisplayNames([LANG],{type:'region'}).of(cc.toUpperCase()); }
   catch{ return cc.toUpperCase(); }
@@ -688,34 +802,22 @@ function readHash(){
   const p = location.hash.slice(1).split('/');
   const z=+p[0], lat=+p[1], lng=+p[2];
   if(!isFinite(z)||!isFinite(lat)||!isFinite(lng)) return null;
-  let time=null;
-  for(const seg of p.slice(3)) if(/^t-?\d+$/.test(seg)) time=parseInt(seg.slice(1),10);
-  return {zoom:z, center:[lng,lat], lang:LANGS.includes(p[3])?p[3]:null, time};
+  const zoom=Math.max(0,Math.min(22,z)), clat=Math.max(-85,Math.min(85,lat));
+  let time=null, lang=null, ev=false, heat=false;
+  for(const seg of p.slice(3)){
+    if(LANGS.includes(seg)) lang=seg;
+    else if(/^t-?\d+$/.test(seg)) time=parseInt(seg.slice(1),10);
+    else if(seg==='ev') ev=true;
+    else if(seg==='heat') heat=true;
+  }
+  return {zoom, center:[lng,clat], lang, time, ev, heat};
 }
 const START = readHash();
 if(START && START.lang) LANG = START.lang;
 
 const map = new maplibregl.Map({
   container:'map',
-  style:{
-    version:8,
-    glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-    sources:{
-      carto:{type:'raster',tileSize:256,attribution:'© OpenStreetMap, © CARTO',
-        tiles:[
-          'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-          'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-          'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-          'https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png']},
-      esri:{type:'raster',tileSize:256,attribution:'© Esri, Maxar, Earthstar Geographics',
-        tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']}
-    },
-    layers:[
-      {id:'space',type:'background',paint:{'background-color':'#16130d'}},
-      {id:'carto',type:'raster',source:'carto'},
-      {id:'satellite',type:'raster',source:'esri',layout:{visibility:'none'}}
-    ]
-  },
+  style:'https://tiles.openfreemap.org/styles/dark',
   center:START? START.center : [108.2,14.0],
   zoom:START? START.zoom : 2.2,
   attributionControl:false,
@@ -728,6 +830,10 @@ map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-rig
 map.on('style.load',()=> map.setProjection({type:'globe'}));
 
 map.on('load',()=>{
+  map.addSource('esri',{type:'raster',tileSize:256,attribution:'© Esri, Maxar, Earthstar Geographics',
+    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']});
+  map.addLayer({id:'satellite',type:'raster',source:'esri',layout:{visibility:satOn?'visible':'none'}});
+
   map.addSource('wiki',{type:'geojson',data:EMPTY,cluster:true,clusterRadius:48,clusterMaxZoom:11});
 
   map.addLayer({id:'clusters',type:'circle',source:'wiki',filter:['has','point_count'],
@@ -738,7 +844,7 @@ map.on('load',()=>{
       'circle-opacity':.9,'circle-stroke-width':1.5,'circle-stroke-color':'#fbf7ef'}});
   map.addLayer({id:'cluster-count',type:'symbol',source:'wiki',filter:['has','point_count'],
     layout:{'text-field':['get','point_count_abbreviated'],'text-size':13,
-      'text-font':['Open Sans Bold','Noto Sans Bold']},
+      'text-font':['Noto Sans Bold']},
     paint:{'text-color':'#fff'}});
 
   map.addLayer({id:'point',type:'circle',source:'wiki',filter:['!',['has','point_count']],
@@ -762,7 +868,7 @@ map.on('load',()=>{
       'circle-opacity':.85,'circle-stroke-width':1.5,'circle-stroke-color':'#2a1c05'}});
   map.addLayer({id:'cities-cluster-count',type:'symbol',source:'cities',filter:['has','point_count'],
     layout:{visibility:'none','text-field':['get','point_count_abbreviated'],'text-size':13,
-      'text-font':['Open Sans Bold','Noto Sans Bold']},
+      'text-font':['Noto Sans Bold']},
     paint:{'text-color':'#2a1c05'}});
   // knowledge themes: history=coral, culture=violet, nature=green, science=blue, city=gold
   const THEME_COLOR=['match',['get','theme'],
@@ -798,7 +904,7 @@ map.on('load',()=>{
       'circle-opacity':.9,'circle-stroke-width':1.5,'circle-stroke-color':'#06281b'}});
   map.addLayer({id:'ev-cluster-count',type:'symbol',source:'ev',filter:['has','point_count'],
     layout:{visibility:'none','text-field':['get','point_count_abbreviated'],'text-size':13,
-      'text-font':['Open Sans Bold','Noto Sans Bold']},
+      'text-font':['Noto Sans Bold']},
     paint:{'text-color':'#fff'}});
   map.addLayer({id:'ev-glow',type:'circle',source:'ev',filter:['!',['has','point_count']],
     layout:{visibility:'none'},
@@ -813,10 +919,9 @@ map.on('load',()=>{
   CITIES=(window.WIKIGLOBE_CITIES&&window.WIKIGLOBE_CITIES.cities)||[];
   PLACES=(window.WIKIGLOBE_PLACES&&window.WIKIGLOBE_PLACES.places)||[];
   PEOPLE=(window.WIKIGLOBE_PEOPLE&&window.WIKIGLOBE_PEOPLE.people)||[];
-  COMMUNITY=window.WIKIGLOBE_COMMUNITY||[];
   refreshGlobalTier();
 
-  /* ----- time tier: dated historical events, colored by era ----- */
+  /* ----- time tier: dated historical events, colored by era (lazy-loaded) ----- */
   const YEAR_COLOR=['interpolate',['linear'],['get','year'],
     -1830,'#ff5a5a', 0,'#ff7a3c', 1000,'#ffd479', 1500,'#c08bff', 1850,'#7aa0ff', 2026,'#5ad1ff'];
   map.addSource('events',{type:'geojson',data:EMPTY});
@@ -830,14 +935,6 @@ map.on('load',()=>{
       'circle-opacity':['+',0.45,['*',['get','glow'],0.55]],
       'circle-stroke-width':1.2,'circle-stroke-color':'#fff',
       'circle-stroke-opacity':['*',['get','glow'],0.55]}});
-  EVENTS=[
-    ...((window.WIKIGLOBE_EVENTS&&window.WIKIGLOBE_EVENTS.events)||[]),
-    ...((window.WIKIGLOBE_VN_EVENTS&&window.WIKIGLOBE_VN_EVENTS.events)||[]),
-  ];
-  if(window.WIKIGLOBE_EVENTS){
-    yearSlider.min=window.WIKIGLOBE_EVENTS.minYear;
-    yearSlider.max=window.WIKIGLOBE_EVENTS.maxYear;
-  }
   map.on('click','events-point',(e)=>openArticle(e.features[0].properties));
   for(const ly of ['events-point']){
     map.on('mouseenter',ly,()=>map.getCanvas().style.cursor='pointer');
@@ -885,11 +982,15 @@ map.on('load',()=>{
     map.on('mouseleave',ly,hideTip);
   }
 
+  map.on('movestart',hideTip);
   map.on('moveend',()=>{ if(evOn) loadEV(); else updateTiers(); writeHash(); });
   map.on('idle',tickIdle);    // idle-only motion: free spin, or orbit a chosen country
   syncLangPill(); applyI18n(); updateTiers();
-  if(START && START.time!=null){ yearSlider.value=START.time; setTimeMode(true); }
+  if(START && START.ev){ setMode('ev'); setEvMode(true); }
+  else if(START && START.heat){ setMode('knowledge'); heatOn=true; document.getElementById('heatbtn').classList.add('on'); updateTiers(); }
+  else if(START && START.time!=null){ setMode('knowledge'); yearSlider.value=START.time; setTimeMode(true); }
   else writeHash();
+  syncMenuState();
   initOnboard();
 });
 
@@ -898,6 +999,8 @@ function writeHash(){
   const c=map.getCenter();
   let h=`#${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}/${LANG}`;
   if(timeMode) h+=`/t${yearSlider.value}`;
+  else if(evOn) h+='/ev';
+  else if(heatOn) h+='/heat';
   history.replaceState(null,'',h);
 }
 function syncLangPill(){
@@ -911,15 +1014,25 @@ function renderCountries(){
     `alt="" loading="lazy" width="24" height="16">${regionName(c.cc)}</button>`).join('');
 }
 function applyI18n(){
+  document.documentElement.lang=LANG;
   document.querySelector('#brand small').textContent=t('tagline');
+  document.getElementById('brand').title=t('brandTitle');
   qInput.placeholder=t('search');
+  qInput.setAttribute('aria-label',t('search'));
   document.querySelector('#surprise .lbl').textContent=t('explore');
+  document.getElementById('surprise').title=t('surpriseTitle');
   document.querySelector('#satbtn .lbl').textContent=t('sat');
   document.querySelector('#heatbtn .lbl').textContent=t('heat');
+  document.getElementById('heatbtn').title=t('heatTitle');
   document.querySelector('#evbtn .lbl').textContent=t('ev');
+  document.getElementById('evbtn').title=t('evTitle');
   document.querySelector('#nearbtn .lbl').textContent=t('near');
+  document.getElementById('nearbtn').title=t('nearTitle');
   document.querySelector('#menubtn .lbl').textContent=t('tools');
+  document.getElementById('menubtn').title=t('tools');
   document.querySelector('#menu .mht').textContent=t('tools');
+  document.querySelector('#menu .mhx').title=t('close');
+  document.querySelector('#menu .mhx').setAttribute('aria-label',t('close'));
   document.querySelector('#exploreItem .lbl').textContent=t('knowledge');
   document.querySelector('#door-know .dt').textContent=t('doorKnowT');
   document.querySelector('#door-know .ds').textContent=t('doorKnowS');
@@ -934,13 +1047,32 @@ function applyI18n(){
   document.querySelector('#legend .l-nat').textContent=t('legNat');
   document.querySelector('#legend .l-sci').textContent=t('legSci');
   document.querySelector('#legend .l-ppl').textContent=t('legPpl');
-  document.getElementById('vntoggle').innerHTML=
-    '<img class="vnflag" src="https://flagcdn.com/vn.svg" alt="VN">'+t('vnonly');
-  document.getElementById('hint').innerHTML='<i class="ph ph-globe-hemisphere-east"></i> '+t('hint');
+  const vnt=document.getElementById('vntoggle');
+  vnt.innerHTML='<img class="vnflag" src="https://flagcdn.com/vn.svg" alt="VN">'+t('vnonly');
+  vnt.title=t('vnTitle');
+  document.getElementById('erband').title=t('eraTitle');
+  document.getElementById('year').setAttribute('aria-label',t('yearAria'));
+  document.getElementById('play').title=playTimer?t('pauseTitle'):t('playTitle');
+  document.getElementById('evtab').title=t('evListTitle');
+  document.querySelector('#evlist .ehx').title=t('close');
+  document.querySelector('#evlist .ehx').setAttribute('aria-label',t('close'));
+  document.querySelector('#evlist .chip[data-f=fast] .lbl').textContent=t('evfast');
+  document.querySelector('#evlist .chip[data-f=free] .lbl').textContent=t('evfreeChip');
+  document.getElementById('close').setAttribute('aria-label',t('close'));
+  document.getElementById('p-share').title=t('shareloc');
+  document.getElementById('p-share').setAttribute('aria-label',t('shareloc'));
+  document.querySelector('#featured .fx').title=t('close');
+  document.querySelector('#featured .fx').setAttribute('aria-label',t('close'));
+  const xrl=document.getElementById('xrlink');
+  xrl.innerHTML='<i class="ph ph-cube"></i> '+t('vrlink');
+  xrl.href='xr.html#'+LANG;
+  document.getElementById('hint').innerHTML=evOn
+    ? '<i class="ph ph-charging-station"></i> '+(map.getZoom()<5.2?t('evzoom'):t('evlivezoom'))
+    : '<i class="ph ph-globe-hemisphere-east"></i> '+t('hint');
   document.querySelector('#onboard h2').innerHTML=t('onboardH');
   document.querySelector('#onboard p').textContent=t('onboardP');
   document.getElementById('skip').textContent=t('skip');
-  document.getElementById('p-link').textContent=t('read');
+  if(!evOn) document.getElementById('p-link').textContent=t('read');
   renderCountries();
 }
 // Legend doubles as the theme filter — click a lens to toggle it.
@@ -948,7 +1080,9 @@ document.getElementById('legend').addEventListener('click',e=>{
   const b=e.target.closest('.lk'); if(!b) return;
   const th=b.dataset.th;
   if(activeThemes.has(th)) activeThemes.delete(th); else activeThemes.add(th);
-  b.classList.toggle('off', !activeThemes.has(th));
+  const on=activeThemes.has(th);
+  b.classList.toggle('off', !on);
+  b.setAttribute('aria-pressed', String(on));
   refreshGlobalTier(); updateTiers();
 });
 
@@ -997,6 +1131,7 @@ function updateTiers(){
   setVis(['cities-clusters','cities-cluster-count','cities-glow','cities-point'], global && !heat);
   setVis(['clusters','cluster-count','point-glow','point'], !global);
   const hint=document.getElementById('hint'), count=document.getElementById('count');
+  count.classList.remove('err'); count.onclick=null;
   if(global){
     map.getSource('wiki').setData(EMPTY);
     hint.style.opacity=1;
@@ -1042,6 +1177,18 @@ function cinematic(center, zoom, pitch, then){
    everywhere. Instead split the viewport into ≤MAX_CELLS small cells, fetch them
    in parallel, and merge + dedupe by pageid into a single layer. */
 let reqId=0, liveAbort=null;
+const geoCellCache=new Map();            // `${LANG}:${box}` → geosearch[] (capped)
+function cacheSetGeo(key,val){
+  if(geoCellCache.size>=250) geoCellCache.delete(geoCellCache.keys().next().value);
+  geoCellCache.set(key,val);
+  wgStore.set('geo',key,val,60);
+}
+function setCountErr(retryFn){
+  const el=document.getElementById('count');
+  el.textContent=t('neterr')+' · '+t('retry');
+  el.classList.add('err');
+  el.onclick=retryFn;
+}
 async function loadArticles(){
   if(!map.getSource('wiki')) return;
   const b=map.getBounds();
@@ -1054,19 +1201,38 @@ async function loadArticles(){
   if(liveAbort) liveAbort.abort();       // cancel the previous batch on fast panning
   liveAbort=new AbortController();
   const signal=liveAbort.signal;
-  document.getElementById('count').textContent=t('loading');
+  const countEl=document.getElementById('count');
+  countEl.classList.remove('err'); countEl.onclick=null;
+  countEl.textContent=t('loading');
   const cells=[];
   for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
     const cw=w+i*CELL, ce=Math.min(cw+CELL,e);
     const cs=s+j*CELL, cn=Math.min(cs+CELL,n);
-    cells.push(`${cn}%7C${cw}%7C${cs}%7C${ce}`);
+    cells.push(`${cn.toFixed(4)}%7C${cw.toFixed(4)}%7C${cs.toFixed(4)}%7C${ce.toFixed(4)}`);
   }
+  let okCount=0, failCount=0;
   try{
-    const lists=await Promise.all(cells.map(box=>
-      fetch(`https://${LANG}.wikipedia.org/w/api.php?action=query&format=json&origin=*`+
-            `&list=geosearch&gslimit=500&gsbbox=${box}`,{signal})
-        .then(r=>r.json()).then(j=>(j.query&&j.query.geosearch)||[]).catch(()=>[])));
+    const lists=await Promise.all(cells.map(async box=>{
+      const ck=`${LANG}:${box}`;
+      if(geoCellCache.has(ck)){ okCount++; return geoCellCache.get(ck); }
+      const stored=wgStore.get('geo',ck,12*3600*1000);
+      if(stored!==undefined){ geoCellCache.set(ck,stored); okCount++; return stored; }
+      try{
+        const r=await fetch(`https://${LANG}.wikipedia.org/w/api.php?action=query&format=json&origin=*`+
+          `&list=geosearch&gslimit=500&gsbbox=${box}`,{signal});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j=await r.json();
+        const arr=(j.query&&j.query.geosearch)||[];
+        cacheSetGeo(ck,arr); okCount++;
+        return arr;
+      }catch(err){
+        if(err&&err.name==='AbortError') throw err;
+        failCount++;
+        return [];
+      }
+    }));
     if(my!==reqId) return;               // a newer request superseded this one
+    if(okCount===0 && failCount>0){ setCountErr(loadArticles); return; }
     const seen=new Set(), features=[];
     for(const list of lists) for(const a of list){
       if(seen.has(a.pageid)) continue; seen.add(a.pageid);
@@ -1075,9 +1241,10 @@ async function loadArticles(){
         properties:{title:a.title,pageid:a.pageid}});
     }
     map.getSource('wiki').setData({type:'FeatureCollection',features});
-    document.getElementById('count').textContent=
-      features.length? tf('inview',features.length) : t('noart');
-  }catch(err){ if(my===reqId) document.getElementById('count').textContent=t('neterr'); }
+    countEl.textContent=features.length? tf('inview',features.length) : t('noart');
+  }catch(err){
+    if(my===reqId && (!err||err.name!=='AbortError')) setCountErr(loadArticles);
+  }
 }
 
 /* ---------- article panel via REST summary ---------- */
@@ -1102,7 +1269,7 @@ function mercFrac(lon,lat){
 function showLocator(lon,lat){
   const {x,y}=mercFrac(lon,lat);
   pLoc.innerHTML=
-    `<div class="mini" style="background-image:url(https://a.basemaps.cartocdn.com/dark_all/0/0/0.png)">`+
+    `<div class="mini"><div class="mini-bg" style="background-image:url(https://tile.openstreetmap.org/0/0/0.png)"></div>`+
     `<div class="pin" style="left:${(x*100).toFixed(2)}%;top:${(y*100).toFixed(2)}%"></div></div>`+
     `<div class="coords"><i class="ph ph-map-pin"></i> ${lat.toFixed(4)}, ${lon.toFixed(4)}</div>`;
 }
@@ -1118,8 +1285,8 @@ async function loadNearby(lon,lat,selfTitle){
     const list=((j.query&&j.query.geosearch)||[]).filter(a=>a.title!==selfTitle).slice(0,7);
     if(!list.length){ pNearby.innerHTML=''; return; }
     pNearby.innerHTML=`<h4>${t('nearby')}</h4><div class="chips">`+
-      list.map(a=>`<div class="chip" data-t="${a.title.replace(/"/g,'&quot;')}" `+
-        `data-lon="${a.lon}" data-lat="${a.lat}">${a.title}</div>`).join('')+`</div>`;
+      list.map(a=>`<button type="button" class="chip" data-t="${escH(a.title)}" `+
+        `data-lon="${a.lon}" data-lat="${a.lat}">${escH(a.title)}</button>`).join('')+`</div>`;
   }catch(e){ if(my===nearbySeq) pNearby.innerHTML=''; }
 }
 pNearby.addEventListener('click',e=>{
@@ -1131,29 +1298,33 @@ async function openArticle(props){
   const my=++openSeq;
   panel.classList.add('open');
   document.body.classList.add('panelopen');
+  const pLink=document.getElementById('p-link');
+  pLink.href='#'; pLink.textContent=t('read'); pLink.onclick=null; pLink.style.display='none';
   document.getElementById('p-title').textContent=props.title;
   document.getElementById('p-meta').textContent=t('loading');
-  document.getElementById('p-extract').textContent='';
+  document.getElementById('p-extract').innerHTML=
+    '<div class="skel"><div class="skel-line w90"></div><div class="skel-line w75"></div><div class="skel-line w55"></div></div>';
   document.getElementById('hero').style.backgroundImage='none';
   document.getElementById('hero').innerHTML='';
   pLoc.innerHTML=''; pNearby.innerHTML='';
   try{
     const r=await fetch(`https://${LANG}.wikipedia.org/api/rest_v1/page/summary/`+
       encodeURIComponent(props.title));
+    if(!r.ok) throw new Error('HTTP '+r.status);
     const j=await r.json();
     if(my!==openSeq) return;                 // superseded by a newer open
     document.getElementById('p-title').textContent=j.title||props.title;
     document.getElementById('p-meta').textContent=
       (j.description||t('wikiart'))+' · '+LANG.toUpperCase();
     document.getElementById('p-extract').textContent=j.extract||t('nosum');
-    document.getElementById('p-link').href=
-      (j.content_urls&&j.content_urls.desktop.page)||
-      `https://${LANG}.wikipedia.org/?curid=${props.pageid||''}`;
-    document.getElementById('p-link').textContent=t('read');   // reset (EV panel reuses it)
-    document.getElementById('p-link').onclick=null;            // drop EV directions-chooser handler
+    pLink.href=safeHttpUrl(j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page)||
+      `https://${LANG}.wikipedia.org/?curid=${encodeURIComponent(props.pageid||'')}`;
+    pLink.textContent=t('read');
+    pLink.onclick=null;
+    pLink.style.display='';
     document.getElementById('hero').innerHTML='';              // drop EV brand logo
-    const img=j.thumbnail&&j.thumbnail.source;
-    document.getElementById('hero').style.backgroundImage=img?`url(${img})`:'none';
+    const img=safeHttpUrl(j.thumbnail&&j.thumbnail.source);
+    document.getElementById('hero').style.backgroundImage=img?`url("${img.replace(/"/g,'%22')}")`:'none';
     const co=j.coordinates;
     if(co && isFinite(co.lon) && isFinite(co.lat)){
       articleCoord=[co.lon,co.lat];
@@ -1162,7 +1333,17 @@ async function openArticle(props){
       if(innerWidth>760) map.easeTo({center:[co.lon,co.lat],offset:[-220,0],duration:650});
       loadNearby(co.lon,co.lat,j.title||props.title);
     } else { articleCoord=null; clearMarker(); }
-  }catch(e){ if(my===openSeq) document.getElementById('p-meta').textContent=t('loaderr'); }
+  }catch(e){
+    if(my!==openSeq) return;
+    document.getElementById('p-meta').textContent=t('loaderr');
+    const ex=document.getElementById('p-extract');
+    ex.innerHTML=`<button type="button" class="retrybtn"><i class="ph ph-arrow-clockwise"></i> ${escH(t('retry'))}</button>`;
+    ex.querySelector('.retrybtn').onclick=()=>openArticle(props);
+    if(props.pageid){
+      pLink.href=`https://${LANG}.wikipedia.org/?curid=${encodeURIComponent(props.pageid)}`;
+      pLink.style.display='';
+    }
+  }
 }
 /* EV charging station detail — reuses the article panel with structured rows */
 /* ---------- EV brand logos + maps chooser ---------- */
@@ -1220,7 +1401,7 @@ function openStation(p,coord){
   let html = '<div id="ev-live" class="evlivewrap"></div>' +
     (rows.length ? rows.map(r=>`<div style="margin:5px 0">${r}</div>`).join('')
     : `<span style="color:var(--muted)">${t('evnodata')}</span>`);
-  const appUrl=BRAND_APPS[brandKey(p)]||p.website||'';
+  const appUrl=safeHttpUrl(BRAND_APPS[brandKey(p)]||p.website||'');
   if(appUrl){ const u=esc(appUrl.replace(/^https?:\/\//,'').replace(/\/$/,''));
     html+=`<div style="margin:11px 0 0"><a href="${esc(appUrl)}" target="_blank" rel="noopener" `+
       `style="color:var(--accent);font-weight:700"><i class="ph ph-plug"></i> ${t('brandApp')}</a> `+
@@ -1240,6 +1421,7 @@ function openStation(p,coord){
     }).catch(()=>{});
   }
   const link=document.getElementById('p-link');
+  link.style.display='';
   link.href=`https://www.google.com/maps/dir/?api=1&destination=${coord[1]},${coord[0]}`;  // fallback
   link.innerHTML='<i class="ph ph-navigation-arrow"></i> '+t('evdir');
   link.onclick=(e)=>{ e.preventDefault(); openNav(coord[1],coord[0]); };   // chooser: Google/Apple/Waze
@@ -1253,37 +1435,57 @@ function closePanel(){
 document.getElementById('close').onclick=closePanel;
 document.getElementById('p-share').onclick=function(){
   const c=articleCoord||[map.getCenter().lng,map.getCenter().lat];
-  const link=location.origin+location.pathname+
-    `#${Math.max(map.getZoom(),11).toFixed(2)}/${c[1].toFixed(4)}/${c[0].toFixed(4)}/${LANG}`;
+  const base=location.href.split('#')[0];
+  let link=base+`#${Math.max(map.getZoom(),11).toFixed(2)}/${c[1].toFixed(4)}/${c[0].toFixed(4)}/${LANG}`;
+  if(evOn) link+='/ev'; else if(timeMode) link+=`/t${yearSlider.value}`;
   const ok=()=>{ this.classList.add('done'); setTimeout(()=>this.classList.remove('done'),1400); };
-  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok,ok);
-  else ok();
+  const legacyCopy=()=>{
+    try{
+      const ta=document.createElement('textarea'); ta.value=link;
+      ta.style.cssText='position:fixed;opacity:0;pointer-events:none';
+      document.body.appendChild(ta); ta.select();
+      const copied=document.execCommand('copy');
+      ta.remove();
+      if(copied){ ok(); return true; }
+    }catch{}
+    return false;
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(ok,()=>{ if(!legacyCopy()) prompt(t('copyFail'),link); });
+  } else if(!legacyCopy()){
+    prompt(t('copyFail'),link);
+  }
 };
 
 /* ---------- hover preview tooltip (title + thumbnail) ---------- */
 const tip=document.getElementById('tip');
 const tipTitle=tip.querySelector('.t'), tipImg=tip.querySelector('img');
-const thumbCache=new Map();   // title → thumbnail URL ('' = none / in-flight)
-function fetchThumb(title){
-  if(thumbCache.has(title)) return;
-  thumbCache.set(title,'');
-  fetch(`https://${LANG}.wikipedia.org/api/rest_v1/page/summary/`+encodeURIComponent(title))
-    .then(r=>r.json()).then(j=>{
-      const src=(j.thumbnail&&j.thumbnail.source)||'';
-      thumbCache.set(title,src);
-      if(src && tip.classList.contains('show') && tipTitle.textContent===title){
+const thumbCache=new Map();   // `${LANG}:${title}` → thumbnail URL ('' = none / in-flight)
+function fetchThumb(title,lang){
+  const key=`${lang}:${title}`;
+  if(thumbCache.has(key)) return;
+  thumbCache.set(key,'');
+  fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/`+encodeURIComponent(title))
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(j=>{
+      const src=safeHttpUrl(j.thumbnail&&j.thumbnail.source);
+      thumbCache.set(key,src);
+      if(src && LANG===lang && tip.classList.contains('show') && tipTitle.textContent===title){
         tipImg.src=src; tipImg.style.display='block';
       }
-    }).catch(()=>{});
+    }).catch(()=>thumbCache.delete(key));
 }
 function showTip(e){
   const title=e.features[0].properties.title;
-  tip.style.left=e.point.x+'px';
-  tip.style.top=(e.point.y-14)+'px';
+  const x=Math.max(104,Math.min(innerWidth-104,e.point.x));
+  const flipBelow=e.point.y<140;
+  tip.style.left=x+'px';
+  tip.style.top=(flipBelow?(e.point.y+18):(e.point.y-14))+'px';
+  tip.style.transform=flipBelow?'translate(-50%,0)':'translate(-50%,-100%)';
   tipTitle.textContent=title;
-  const cached=thumbCache.get(title);
+  const key=`${LANG}:${title}`, cached=thumbCache.get(key);
   if(cached){ tipImg.src=cached; tipImg.style.display='block'; }
-  else { tipImg.style.display='none'; if(cached===undefined) fetchThumb(title); }
+  else { tipImg.style.display='none'; if(cached===undefined) fetchThumb(title,LANG); }
   tip.classList.add('show');
 }
 function hideTip(){ tip.classList.remove('show'); }
@@ -1293,7 +1495,25 @@ document.getElementById('lang').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
   LANG=btn.dataset.lang;
   [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===btn));
-  applyI18n(); refreshGlobalTier(); updateTiers(); if(timeMode) refreshEvents(); writeHash();
+  applyI18n(); refreshGlobalTier(); updateTiers();
+  if(timeMode){
+    document.getElementById('count').textContent=tf('timecount',EVENTS.length);
+    buildEraBand(); refreshEvents();
+  }
+  if(evOn){
+    if(lastEvStations.length) applyEvRender();
+    else document.getElementById('count').textContent=t('evzoom');
+  }
+  const fEl=document.getElementById('featured');
+  if(fEl.classList.contains('show')){
+    const fp=dailyFeatured();
+    if(fp){
+      featuredPlace=fp;
+      fEl.querySelector('.ft').innerHTML=`<b>${escH(t('featuredToday'))}:</b> ${escH(fp[3][LANG])}`;
+      updateFeaturedThumb(fp[3][LANG]);
+    }
+  }
+  writeHash();
 });
 
 /* ---------- time slider: dated history through the ages ---------- */
@@ -1308,17 +1528,21 @@ let playTimer=0;
 
 /* Vietnamese history periodised (non-overlapping) — the first detailed case.
    Other countries can later get their own era table; VN is the reference. */
+function eraName(e){
+  if(LANG==='vi') return e.n;
+  return (e[LANG]||e.en||e.n);
+}
 const VN_ERAS=[
-  {n:'Hồng Bàng – Âu Lạc', short:'Hồng Bàng', s:-2879, e:-208, c:'#8d6e63'},
-  {n:'Bắc thuộc',           short:'Bắc thuộc', s:-207,  e:938,  c:'#a1887f'},
-  {n:'Ngô – Đinh – Tiền Lê',short:'Ngô–Đinh', s:939,   e:1009, c:'#ef9a9a'},
-  {n:'Nhà Lý',              short:'Lý',        s:1009,  e:1225, c:'#ffcc80'},
-  {n:'Nhà Trần – Hồ',       short:'Trần–Hồ',   s:1225,  e:1407, c:'#fff59d'},
-  {n:'Thuộc Minh',          short:'Minh',      s:1407,  e:1427, c:'#c5e1a5'},
-  {n:'Nhà Lê',              short:'Lê',        s:1428,  e:1788, c:'#80cbc4'},
-  {n:'Tây Sơn',             short:'Tây Sơn',   s:1788,  e:1802, c:'#81d4fa'},
-  {n:'Nhà Nguyễn',          short:'Nguyễn',    s:1802,  e:1945, c:'#b39ddb'},
-  {n:'Hiện đại',            short:'Hiện đại',  s:1945,  e:2026, c:'#90caf9'},
+  {n:'Hồng Bàng – Âu Lạc', short:'Hồng Bàng', en:'Hồng Bàng – Âu Lạc', fr:'Hồng Bàng – Âu Lạc', ja:'鴻龐・甌雒', s:-2879, e:-208, c:'#8d6e63'},
+  {n:'Bắc thuộc',           short:'Bắc thuộc', en:'Chinese Domination', fr:'Domination chinoise', ja:'北属期', s:-207,  e:938,  c:'#a1887f'},
+  {n:'Ngô – Đinh – Tiền Lê',short:'Ngô–Đinh', en:'Ngô – Đinh – Early Lê', fr:'Ngô – Đinh – Lê ant.', ja:'呉・丁・前黎', s:939,   e:1009, c:'#ef9a9a'},
+  {n:'Nhà Lý',              short:'Lý',        en:'Lý Dynasty', fr:'Dynastie Lý', ja:'李朝', s:1009,  e:1225, c:'#ffcc80'},
+  {n:'Nhà Trần – Hồ',       short:'Trần–Hồ',   en:'Trần – Hồ Dynasties', fr:'Trần – Hồ', ja:'陳・胡朝', s:1225,  e:1407, c:'#fff59d'},
+  {n:'Thuộc Minh',          short:'Minh',      en:'Ming Domination', fr:'Domination Ming', ja:'明属期', s:1407,  e:1427, c:'#c5e1a5'},
+  {n:'Nhà Lê',              short:'Lê',        en:'Lê Dynasty', fr:'Dynastie Lê', ja:'黎朝', s:1428,  e:1788, c:'#80cbc4'},
+  {n:'Tây Sơn',             short:'Tây Sơn',   en:'Tây Sơn Dynasty', fr:'Tây Sơn', ja:'西山朝', s:1788,  e:1802, c:'#81d4fa'},
+  {n:'Nhà Nguyễn',          short:'Nguyễn',    en:'Nguyễn Dynasty', fr:'Dynastie Nguyễn', ja:'阮朝', s:1802,  e:1945, c:'#b39ddb'},
+  {n:'Hiện đại',            short:'Hiện đại',  en:'Modern Vietnam', fr:'Époque moderne', ja:'現代', s:1945,  e:2026, c:'#90caf9'},
 ];
 const erband=document.getElementById('erband');
 const eraname=document.getElementById('eraname');
@@ -1328,7 +1552,7 @@ function buildEraBand(){
   erband.innerHTML=VN_ERAS.map((e,i)=>{
     const l=eraPct(e.s), w=eraPct(e.e)-l;
     return `<div class="seg" data-i="${i}" style="left:${l}%;width:${w}%;background:${e.c}"`+
-      ` title="${e.n} (${fmtYear(e.s)} – ${fmtYear(e.e)})">${w>3.5?e.short:''}</div>`;
+      ` title="${escH(eraName(e))} (${fmtYear(e.s)} – ${fmtYear(e.e)})">${w>3.5?escH(e.short):''}</div>`;
   }).join('');
   erband.onclick=ev=>{
     const seg=ev.target.closest('.seg'); if(!seg) return;
@@ -1340,7 +1564,7 @@ function buildEraBand(){
 function updateEra(y){
   const cur=VN_ERAS.find(e=>y>=e.s && y<=e.e);
   eraname.innerHTML='<img class="vnflag" src="https://flagcdn.com/vn.svg" alt="VN"> '+
-    (cur ? cur.n : t('vihist'));
+    escH(cur ? eraName(cur) : t('vihist'));
   [...erband.children].forEach((el,i)=>el.classList.toggle('cur',VN_ERAS[i]===cur));
 }
 
@@ -1368,9 +1592,9 @@ function refreshEvents(){
   writeHash();
 }
 
-function stopPlay(){ if(playTimer){ clearInterval(playTimer); playTimer=0; playBtn.innerHTML='<i class="ph-fill ph-play"></i>'; } }
+function stopPlay(){ if(playTimer){ clearInterval(playTimer); playTimer=0; playBtn.innerHTML='<i class="ph-fill ph-play"></i>'; playBtn.title=t('playTitle'); } }
 function startPlay(){
-  playBtn.innerHTML='<i class="ph-fill ph-pause"></i>';
+  playBtn.innerHTML='<i class="ph-fill ph-pause"></i>'; playBtn.title=t('pauseTitle');
   playTimer=setInterval(()=>{
     let y=+yearSlider.value+6;
     if(y>+yearSlider.max) y=+yearSlider.min;   // loop back to the start of time
@@ -1378,13 +1602,11 @@ function startPlay(){
   },110);
 }
 
-function setTimeMode(on){
+let timeSeq=0;
+async function setTimeMode(on){
+  const seq=++timeSeq;
   timeMode=on;
   timetoggle.classList.toggle('on',on);
-  timebar.classList.toggle('on',on);
-  const lg=document.getElementById('legend');
-  lg.style.opacity=on?0:1; lg.style.pointerEvents=on?'none':'auto';
-  setVis(['events-glow','events-point'],on);
   if(on){
     if(evOn){ evOn=false; evbtn.classList.remove('on');
       setVis(['ev-clusters','ev-cluster-count','ev-glow','ev-point'],false);
@@ -1392,13 +1614,30 @@ function setTimeMode(on){
     setVis(['cities-clusters','cities-cluster-count','cities-glow','cities-point',
             'clusters','cluster-count','point-glow','point','heatmap'],false);
     document.getElementById('hint').style.opacity=0;
-    document.getElementById('count').textContent=tf('timecount',EVENTS.length);
+    const countEl=document.getElementById('count');
+    countEl.classList.remove('err'); countEl.onclick=null;
+    if(!EVENTS.length){
+      countEl.textContent=t('loading');
+      try{ await ensureEventsData(); }
+      catch{ if(seq===timeSeq && timeMode){ timeMode=false; timetoggle.classList.remove('on'); setCountErr(()=>setTimeMode(true)); syncMenuState(); } return; }
+      if(seq!==timeSeq || !timeMode) return;
+    }
+    timebar.classList.add('on');
+    const lg=document.getElementById('legend');
+    lg.style.opacity=0; lg.style.pointerEvents='none';
+    setVis(['events-glow','events-point'],true);
+    countEl.textContent=tf('timecount',EVENTS.length);
     buildEraBand(); refreshEvents();
   }else{
+    timebar.classList.remove('on');
+    const lg=document.getElementById('legend');
+    lg.style.opacity=1; lg.style.pointerEvents='auto';
+    setVis(['events-glow','events-point'],false);
     stopPlay();
     map.getSource('events').setData(EMPTY);
     updateTiers(); writeHash();
   }
+  syncMenuState();
 }
 
 timetoggle.onclick=()=>setTimeMode(!timeMode);
@@ -1422,10 +1661,10 @@ function renderMsg(text){ resBox.innerHTML=`<div class="row msg">${text}</div>`;
 
 function renderResults(){
   resBox.innerHTML=hits.map((h,i)=>{
-    const name=h.display_name, comma=name.indexOf(', ');
+    const name=h.display_name||'', comma=name.indexOf(', ');
     const head=comma<0?name:name.slice(0,comma), rest=comma<0?'':name.slice(comma+2);
-    return `<div class="row${i===selIdx?' sel':''}" data-i="${i}">${head}`+
-           (rest?`<small>${rest}</small>`:'')+`</div>`;
+    return `<div class="row${i===selIdx?' sel':''}" data-i="${i}">${escH(head)}`+
+           (rest?`<small>${escH(rest)}</small>`:'')+`</div>`;
   }).join('');
 }
 
@@ -1436,6 +1675,7 @@ async function runSearch(query){
     const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6'+
       `&accept-language=${LANG}&q=${encodeURIComponent(query)}`;
     const r=await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
     const j=await r.json();
     if(my!==searchSeq) return;            // superseded by a newer keystroke
     hits=j; selIdx=-1;
@@ -1480,8 +1720,7 @@ let satOn=false;
 satbtn.onclick=()=>{
   satOn=!satOn;
   satbtn.classList.toggle('on',satOn);
-  map.setLayoutProperty('satellite','visibility',satOn?'visible':'none');
-  map.setLayoutProperty('carto','visibility',satOn?'none':'visible');
+  if(map.getLayer('satellite')) map.setLayoutProperty('satellite','visibility',satOn?'visible':'none');
 };
 
 /* ---------- knowledge-density heatmap toggle ---------- */
@@ -1495,6 +1734,7 @@ document.getElementById('heatbtn').onclick=function(){
     exitOrbit();
     if(map.getZoom()>4.2) map.easeTo({center:map.getCenter(),zoom:3.0,duration:1200});
   }
+  syncMenuState();
   updateTiers();                                  // easeTo's moveend re-runs it too
 };
 
@@ -1520,40 +1760,76 @@ function evProps(tg){
     address:[tg['addr:street'],tg['addr:city']].filter(Boolean).join(', '), checkdate:tg.check_date||''
   };
 }
+function evTilesNeeded(s,w,n,e){
+  const T=0.5;
+  return (Math.floor(e/T)-Math.floor(w/T)+1)*(Math.floor(n/T)-Math.floor(s/T)+1);
+}
+function mergeCommunityStations(stations,communityInView){
+  const list=Array.isArray(stations)?stations.slice():[];
+  if(communityInView.length){
+    const have=new Set(list.map(st=>st.lat.toFixed(3)+','+st.lon.toFixed(3)));
+    for(const st of communityInView){
+      const k=st.lat.toFixed(3)+','+st.lon.toFixed(3);
+      if(!have.has(k)){ have.add(k); list.push(st); }
+    }
+  }
+  return list.filter(st=>isFinite(st.lat)&&isFinite(st.lon));
+}
 async function loadEV(){
   if(!evOn||!map.getSource('ev')) return;
   const count=document.getElementById('count'), hint=document.getElementById('hint');
+  count.classList.remove('err'); count.onclick=null;
   if(map.getZoom()<5.2){                            // Overpass over a whole continent = timeout
     lastEvStations=[]; map.getSource('ev').setData(EMPTY);
     hint.innerHTML='<i class="ph ph-charging-station"></i> '+t('evzoom'); hint.style.opacity=1;
     count.textContent=t('evzoom'); renderEvList([]); return;
   }
-  hint.style.opacity=0;
   const b=map.getBounds(), w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.getNorth();
   if(e<=w) return;                                  // antimeridian → skip this frame
   const my=++evReq;
+  if(!COMMUNITY.length){
+    try{ await ensureCommunityData(); }catch{}
+    if(my!==evReq || !evOn) return;
+  }
+  const communityInView=COMMUNITY.filter(st=>
+    isFinite(st.lat)&&isFinite(st.lon)&&st.lat>=s&&st.lat<=n&&st.lon>=w&&st.lon<=e);
+  // ev-proxy caps each query at 16 tiles (0.5° each). When the viewport spans >16 tiles,
+  // render community stations immediately without silently truncating live results to the SW corner.
+  if(evTilesNeeded(s,w,n,e)>16){
+    if(evAbort) evAbort.abort();
+    lastEvStations=communityInView;
+    hint.innerHTML='<i class="ph ph-charging-station"></i> '+t('evlivezoom');
+    hint.style.opacity=1;
+    applyEvRender();
+    return;
+  }
+  hint.style.opacity=0;
   if(evAbort) evAbort.abort();                      // cancel the previous query on fast panning
   evAbort=new AbortController();
+  const evCacheKey=`${s.toFixed(1)},${w.toFixed(1)},${n.toFixed(1)},${e.toFixed(1)}`;
+  const cachedStations=wgStore.get('ev',evCacheKey,30*60*1000);
+  if(Array.isArray(cachedStations)){
+    lastEvStations=mergeCommunityStations(cachedStations,communityInView);
+    applyEvRender();
+    return;
+  }
   count.textContent=t('loading');
   try{
-    // Prefer the Worker proxy (US AFDC + global OSM, key hidden); else Overpass direct.
-    const stations = EV_PROXY
-      ? await fetchProxy(s,w,n,e,evAbort.signal)
+    // Prefer the Worker proxy (US AFDC + global OSM, key hidden); fall back to Overpass if proxy fails.
+    let stations = EV_PROXY
+      ? await fetchProxy(s,w,n,e,evAbort.signal).catch(err=>{
+          if(err&&err.name==='AbortError') throw err;
+          return null;
+        })
       : await fetchOverpass(s,w,n,e,evAbort.signal);
+    if(stations===null && EV_PROXY) stations = await fetchOverpass(s,w,n,e,evAbort.signal);
     if(my!==evReq) return;                           // a newer query already ran
-    const list = Array.isArray(stations) ? stations.slice() : [];
-    // merge community (BYD) stations within the viewport, deduped ~100m
-    if(COMMUNITY.length){
-      const have=new Set(list.map(st=>st.lat.toFixed(3)+','+st.lon.toFixed(3)));
-      for(const st of COMMUNITY) if(st.lat>=s&&st.lat<=n&&st.lon>=w&&st.lon<=e){
-        const k=st.lat.toFixed(3)+','+st.lon.toFixed(3);
-        if(!have.has(k)){ have.add(k); list.push(st); }
-      }
-    }
-    if(stations===null && !list.length){ count.textContent=t('neterr'); return; }
-    lastEvStations=list.filter(st=>isFinite(st.lat)&&isFinite(st.lon));
+    if(Array.isArray(stations)) wgStore.set('ev',evCacheKey,stations,24);
+    const list=mergeCommunityStations(stations,communityInView);
+    if(stations===null && !list.length){ setCountErr(loadEV); return; }
+    lastEvStations=list;
     applyEvRender();                                  // filter → map dots + finder list
-  }catch(err){ if(my===evReq && err.name!=='AbortError') count.textContent=t('neterr'); }
+  }catch(err){ if(my===evReq && (!err||err.name!=='AbortError')) setCountErr(loadEV); }
 }
 async function fetchProxy(s,w,n,e,signal){       // Cloudflare Worker → normalised {stations}
   const r=await fetch(`${EV_PROXY}/stations?bbox=${s},${w},${n},${e}`,{signal});
@@ -1582,6 +1858,7 @@ async function fetchOverpass(s,w,n,e,signal){     // direct OSM fallback (GET ?d
 }
 function setEvMode(on){
   evOn=on; evbtn.classList.toggle('on',on);
+  setMode(on ? 'ev' : 'knowledge');
   const lg=document.getElementById('legend');
   setVis(['ev-clusters','ev-cluster-count','ev-glow','ev-point'],on);
   if(on){
@@ -1593,14 +1870,18 @@ function setEvMode(on){
     lg.style.opacity=0; lg.style.pointerEvents='none';
     evListOpen=true; loadEV();
   }else{
+    if(evAbort) evAbort.abort();
     if(map.getSource('ev')) map.getSource('ev').setData(EMPTY);
     document.getElementById('hint').innerHTML='<i class="ph ph-globe-hemisphere-east"></i> '+t('hint');
     lg.style.opacity=1; lg.style.pointerEvents='auto';
     evListOpen=false; evlist.classList.remove('open'); document.body.classList.remove('evlistopen');
     evFilters.clear(); document.querySelectorAll('.efilters .chip.on').forEach(c=>c.classList.remove('on'));
     if(hereOn){ hereMarker.remove(); hereOn=false; }
+    userLoc=null; nearbtn.classList.remove('on');
     updateTiers();
   }
+  syncMenuState();
+  writeHash();
 }
 evbtn.onclick=()=>setEvMode(!evOn);
 
@@ -1629,7 +1910,6 @@ function locateMe(){
   {enableHighAccuracy:true,timeout:10000,maximumAge:60000});
 }
 nearbtn.onclick=()=>locateMe();        // 📍 (re)centers on the user
-const escH=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const evCenter=()=> userLoc || [map.getCenter().lng, map.getCenter().lat];
 function passEV(st){
   for(const f of evFilters){
@@ -1668,7 +1948,7 @@ function renderEvList(shown){
       `<div class="en">${escH(st.title||t('evstation'))}</div>`+
       `<div class="em">${bits.join(' · ')}${bits.length?' · ':''}<span class="dist">${d<10?d.toFixed(1):Math.round(d)} km</span></div>`+
       `</div>${st.status?`<span class="es ${ok?'ok':'na'}">${escH(st.status)}</span>`:''}</div>`;
-  }).join('') : `<div class="emsg">${map.getZoom()<5.2?t('evzoom'):t('noart')}</div>`;
+  }).join('') : `<div class="emsg">${map.getZoom()<5.2?t('evzoom'):evTilesNeeded(map.getBounds().getSouth(),map.getBounds().getWest(),map.getBounds().getNorth(),map.getBounds().getEast())>16?t('evlivezoom'):t('noart')}</div>`;
   evlist.classList.add('open'); document.body.classList.add('evlistopen');
 }
 evlist.querySelector('.erows').addEventListener('click',e=>{
@@ -1690,8 +1970,14 @@ document.getElementById('evtab').onclick=()=>{ evListOpen=true; applyEvRender();
 
 /* ---------- tools menu: onboard first, then open one feature at a time ---------- */
 const menu=document.getElementById('menu'), menubtn=document.getElementById('menubtn');
-const closeMenu=()=>menu.classList.remove('open');
-menubtn.onclick=(e)=>{ e.stopPropagation(); menu.classList.toggle('open'); };
+function syncMenuState(){
+  document.getElementById('exploreItem').classList.toggle('on', !evOn && !timeMode && !heatOn);
+  document.getElementById('evbtn').classList.toggle('on', evOn);
+  document.getElementById('timetoggle').classList.toggle('on', timeMode);
+  document.getElementById('heatbtn').classList.toggle('on', heatOn);
+}
+const closeMenu=()=>{ menu.classList.remove('open'); menubtn.setAttribute('aria-expanded','false'); };
+menubtn.onclick=(e)=>{ e.stopPropagation(); const open=menu.classList.toggle('open'); menubtn.setAttribute('aria-expanded',String(open)); };
 menu.querySelector('.mhx').onclick=closeMenu;
 menu.addEventListener('click',e=>{                  // pick a tool → close (but keep open for language)
   if(e.target.closest('#lang')) return;
@@ -1701,10 +1987,12 @@ document.addEventListener('click',e=>{               // tap outside (incl. the m
   if(menu.classList.contains('open') && !e.target.closest('#menu') && !e.target.closest('#menubtn')) closeMenu();
 });
 document.getElementById('exploreItem').onclick=()=>{ // reset to the knowledge view
+  setMode('knowledge');
   if(timeMode) setTimeMode(false);
   if(evOn) setEvMode(false);
-  if(heatOn){ heatOn=false; document.getElementById('heatbtn').classList.remove('on'); updateTiers(); }
+  if(heatOn){ heatOn=false; document.getElementById('heatbtn').classList.remove('on'); updateTiers(); writeHash(); }
   exitOrbit();
+  syncMenuState();
 };
 
 /* ---------- "✨ Khám phá": cinematic jump to a random notable place ---------- */
@@ -1731,21 +2019,45 @@ function dailyFeatured(){
   const seed=Math.floor(Date.now()/8.64e7);        // day index since epoch
   return pool[(seed*2654435761>>>0)%N];
 }
+function updateFeaturedThumb(title){
+  const el=document.getElementById('featured');
+  const imgEl=el.querySelector('.fthumb');
+  const lang=LANG;
+  imgEl.style.display='none'; imgEl.removeAttribute('src');
+  if(!title) return;
+  const key=`${lang}:${title}`;
+  const cached=thumbCache.get(key);
+  if(cached){ imgEl.src=cached; imgEl.style.display='block'; return; }
+  if(cached==='') return;
+  fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/`+encodeURIComponent(title))
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(j=>{
+      const src=safeHttpUrl(j.thumbnail&&j.thumbnail.source);
+      thumbCache.set(key,src);
+      if(src && LANG===lang && featuredPlace && featuredPlace[3][lang]===title){
+        imgEl.src=src; imgEl.style.display='block';
+      }
+    }).catch(()=>{});
+}
 function showFeatured(){
   if(START || MODE==='ev') return;                 // skip in EV mode / deep-links
   featuredPlace=dailyFeatured(); if(!featuredPlace) return;
   const el=document.getElementById('featured');
-  el.querySelector('.ft').innerHTML=`<b>${t('featuredToday')}:</b> ${featuredPlace[3][LANG]}`;
+  const title=featuredPlace[3][LANG];
+  el.querySelector('.ft').innerHTML=`<b>${escH(t('featuredToday'))}:</b> ${escH(title)}`;
+  updateFeaturedThumb(title);
   el.classList.add('show');
   clearTimeout(featuredTimer); featuredTimer=setTimeout(()=>el.classList.remove('show'),15000);
 }
-document.querySelector('#featured .ft').onclick=()=>{
+const openFeatured=()=>{
   if(!featuredPlace) return;
   document.getElementById('featured').classList.remove('show');
   if(timeMode) setTimeMode(false); if(evOn) setEvMode(false); exitOrbit();
   openArticle({title:featuredPlace[3][LANG]});
   cinematic([featuredPlace[0],featuredPlace[1]],12,45);
 };
+document.querySelector('#featured .ft').onclick=openFeatured;
+document.querySelector('#featured .ft').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openFeatured(); } };
 document.querySelector('#featured .fx').onclick=()=>
   document.getElementById('featured').classList.remove('show');
 
@@ -1812,8 +2124,17 @@ function initOnboard(){
   document.getElementById('skip').onclick=closeOnboard;
   document.getElementById('door-know').onclick=enterKnowledge;
   document.getElementById('door-ev').onclick=enterEV;
-  document.getElementById('brand').onclick=openOnboard;   // logo reopens the door picker
-  if(!START) setTimeout(openOnboard,350); else setMode('knowledge');   // deep-links default to knowledge
+  const brand=document.getElementById('brand');
+  brand.onclick=openOnboard;   // logo reopens the door picker
+  brand.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openOnboard(); } };
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape') return;
+    if(!navsheet.classList.contains('hide')){ navsheet.classList.add('hide'); return; }
+    if(menu.classList.contains('open')){ closeMenu(); return; }
+    if(panel.classList.contains('open')){ closePanel(); return; }
+    if(!onboard.classList.contains('hide')){ closeOnboard(); }
+  });
+  if(!START) setTimeout(openOnboard,350); else if(!MODE) setMode('knowledge');   // deep-links default to knowledge
 }
 </script>
 </body>

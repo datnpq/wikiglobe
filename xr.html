@@ -20,7 +20,11 @@
   #info h1{margin:0;font-family:var(--serif);font-weight:600;font-size:22px;letter-spacing:.2px}
   #info h1 b{background:linear-gradient(135deg,var(--accent),#b3543a);-webkit-background-clip:text;
     background-clip:text;color:transparent}
-  #info p{margin:5px 0 0;font-size:12.5px;color:rgba(243,239,228,.7);max-width:320px;line-height:1.5}
+  #info p{margin:5px 0 0;font-size:12.5px;color:rgba(243,239,228,.7);max-width:340px;line-height:1.5}
+  #back2d{position:fixed;z-index:5;top:18px;right:20px;color:#f3efe4;text-decoration:none;
+    font-size:13px;font-weight:600;background:rgba(247,245,238,.12);border:1px solid rgba(243,239,228,.22);
+    border-radius:999px;padding:8px 14px;backdrop-filter:blur(10px);transition:.15s}
+  #back2d:hover{border-color:var(--accent);color:#fff}
   #legend{position:fixed;z-index:5;left:20px;bottom:18px;display:flex;flex-wrap:wrap;gap:5px 12px;
     max-width:60vw;pointer-events:none;text-shadow:0 1px 8px #000a}
   #legend span{display:flex;align-items:center;gap:5px;font-size:11.5px;color:rgba(243,239,228,.82)}
@@ -38,6 +42,7 @@
   <h1><b>WikiGlobe</b> XR</h1>
   <p>Đeo kính → <b>Enter VR</b> → <b>cần analog</b> xoay/zoom địa cầu · chĩa tia rồi <b>bóp cò</b> (hoặc <b>búng tay</b>) vào chấm để mở · búng chỗ trống để đóng · bóp <b>grip</b> đổi lớp <b>Tri thức ⇄ Trạm sạc EV</b>. Trên máy tính → kéo chuột xoay, lăn zoom, bấm vào chấm.</p>
 </div>
+<a id="back2d" href="index.html">← Globe 2D/3D</a>
 <div id="legend">
   <span><i style="background:#ffd479"></i>Đô thị</span>
   <span><i style="background:#cc785c"></i>Lịch sử</span>
@@ -131,8 +136,32 @@ function discTexture(){
   return new THREE.CanvasTexture(c);
 }
 
+const XR_LANG = ['vi','en','fr','ja'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'vi';
+const XR_TXT = {
+  vi:{loading:'Đang tải…',nosum:'(Không có tóm tắt)',err:'Không tải được nội dung.',
+    evSub:'Mạng sạc xe điện cộng đồng tại Việt Nam.',evMeta:'TRẠM SẠC EV',back:'← Globe 2D/3D',
+    loadScreen:'Đang dựng vũ trụ tri thức…'},
+  en:{loading:'Loading…',nosum:'(No summary)',err:'Could not load content.',
+    evSub:'Community EV charging network.',evMeta:'EV CHARGING',back:'← 2D/3D Globe',
+    loadScreen:'Building the knowledge cosmos…'},
+  fr:{loading:'Chargement…',nosum:'(Pas de résumé)',err:'Impossible de charger le contenu.',
+    evSub:'Réseau de recharge VE communautaire.',evMeta:'BORNE VE',back:'← Globe 2D/3D',
+    loadScreen:'Construction du cosmos du savoir…'},
+  ja:{loading:'読み込み中…',nosum:'(要約なし)',err:'コンテンツを読み込めませんでした。',
+    evSub:'コミュニティEV充電ネットワーク。',evMeta:'EV充電器',back:'← 2D/3D 地球儀',
+    loadScreen:'知識の宇宙を構築中…'},
+}[XR_LANG];
+document.documentElement.lang = XR_LANG;
+document.getElementById('back2d').textContent = XR_TXT.back;
+document.getElementById('back2d').href = `index.html#2.20/14.0000/108.2000/${XR_LANG}`;
+document.getElementById('loading').textContent = XR_TXT.loadScreen;
+
 const META = [];   // parallel to point index → {title, lang, theme}
-function pickTitle(t){ for (const l of ['vi','en','fr','ja']) if (t[l]) return { title:t[l], lang:l }; return null; }
+function pickTitle(t){
+  const order = [XR_LANG, ...['vi','en','fr','ja'].filter(l=>l!==XR_LANG)];
+  for (const l of order) if (t && t[l]) return { title:t[l], lang:l };
+  return null;
+}
 
 function buildPoints(){
   const items = [];
@@ -224,20 +253,21 @@ function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x
 let openSeq = 0;
 async function open(meta){
   panel.visible = true; placePanel();
-  drawPanel(meta.title, 'Đang tải…', meta.lang.toUpperCase());
+  drawPanel(meta.title, XR_TXT.loading, meta.lang.toUpperCase());
   const my = ++openSeq;
   try{
     const r = await fetch(`https://${meta.lang}.wikipedia.org/api/rest_v1/page/summary/`+
       encodeURIComponent(meta.title));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); if (my !== openSeq) return;
-    drawPanel(j.title || meta.title, j.extract || '(Không có tóm tắt)',
+    drawPanel(j.title || meta.title, j.extract || XR_TXT.nosum,
       (j.description || 'Wikipedia') + ' · ' + meta.lang.toUpperCase());
-  }catch(e){ if (my===openSeq) drawPanel(meta.title, 'Không tải được nội dung.', meta.lang.toUpperCase()); }
+  }catch(e){ if (my===openSeq) drawPanel(meta.title, XR_TXT.err, meta.lang.toUpperCase()); }
 }
 function openEV(m){
   panel.visible = true; placePanel(); openSeq++;          // cancel any pending article fetch
-  drawPanel(m.title || 'Trạm sạc EV', (m.operator || m.network || 'BYD') +
-    ' · Mạng sạc xe điện cộng đồng tại Việt Nam.', 'TRẠM SẠC EV', '#0f9d63');
+  drawPanel(m.title || 'EV', (m.operator || m.network || 'BYD') +
+    ' · ' + XR_TXT.evSub, XR_TXT.evMeta, '#0f9d63');
 }
 
 // ---- picking (shared by mouse + controllers, across both layers) ----
@@ -419,10 +449,9 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-// data scripts are `defer`, so they've run by now; if not, wait a tick
-if (window.WIKIGLOBE_CITIES) start();
+// data scripts are `defer`, so they run before DOMContentLoaded
+if (document.readyState !== 'loading') start();
 else addEventListener('DOMContentLoaded', start);
-setTimeout(start, 1200);   // safety
 </script>
 </body>
 </html>
