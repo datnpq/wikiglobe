@@ -70,7 +70,7 @@ Mục tiêu: giữ chân người dùng và lan toả.
 - [x] 💤 **localStorage cache theo ô** ⏱️M — pan lại vùng đã xem không gọi lại API. *(xong)*
 - [x] 💤 **Accessibility + keyboard nav** ⏱️M — điều hướng/đóng panel bằng phím, ARIA. *(xong)*
 - [ ] 💤 **Tách build (Vite) nếu phình to** ⏱️M — chỉ khi single-file quá tải; giữ triết lý nhẹ càng lâu càng tốt.
-- [ ] 💤 **Test E2E (Playwright) trong CI** ⏱️M — smoke test mỗi PR.
+- [x] 💤 **Test E2E (Playwright) trong CI** ⏱️M — `scripts/smoke-test.mjs` (Node 22 + Chromium CDP, zero deps) + `.github/workflows/smoke.yml`. *(xong)*
 
 ---
 

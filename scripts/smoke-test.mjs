@@ -16,6 +16,7 @@ const MIME = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 function findBrowser() {
@@ -104,6 +105,8 @@ const dbgPort = 9220 + Math.floor(Math.random() * 500);
 const proc = spawn(browserExe, [
   '--headless=new',
   '--no-sandbox',
+  '--disable-dev-shm-usage',
+  '--enable-unsafe-swiftshader',
   '--disable-gpu',
   `--remote-debugging-port=${dbgPort}`,
   `--user-data-dir=${userDataDir}`,
