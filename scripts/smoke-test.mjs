@@ -164,17 +164,23 @@ try {
     const parity = ['en','fr','ja'].every(l => keys.every(k => typeof I18N[l][k] === 'string' && I18N[l][k].length > 0));
     const ogImg = document.querySelector('meta[property="og:image"]')?.content || '';
     const twCard = document.querySelector('meta[name="twitter:card"]')?.content || '';
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) }; };
     return {
       cities: (window.WIKIGLOBE_CITIES?.cities || []).length,
       places: (window.WIKIGLOBE_PLACES?.places || []).length,
       people: (window.WIKIGLOBE_PEOPLE?.people || []).length,
+      globalCount: lastGlobalCount,
       parity, keys: keys.length, ogImg, twCard,
       tours: TOURS.length,
+      hintRect: rect(document.getElementById('hint')),
+      legendRect: rect(document.getElementById('legend')),
     };
   })()`);
   console.log('  meta:', metaCheck);
   assert(metaCheck.cities > 3000, 'cities loaded');
   assert(metaCheck.places > 20000, 'places loaded');
+  assert(metaCheck.globalCount > 3000, 'global tier populated immediately');
+  assert(metaCheck.hintRect.bottom <= metaCheck.legendRect.top || metaCheck.hintRect.left >= metaCheck.legendRect.right, 'hint does not overlap legend');
   assert(metaCheck.parity, 'I18N 4-locale parity');
   assert(metaCheck.ogImg.includes('og-image.png'), 'og:image present');
   assert(metaCheck.twCard === 'summary_large_image', 'twitter:card present');
@@ -194,23 +200,33 @@ try {
   assert(searchRes.vnHits.length >= 1, 'diacritic-folded search works');
 
   console.log('3) Guided tour UI & navigation check...');
-  const tourRes = await cdp.evalJS(`(() => {
+  const tourRes = await cdp.evalJS(`(async () => {
     startTour('vietnam', 0);
     const step1 = document.getElementById('tourstep').textContent;
     const stop1 = document.getElementById('tourstop').textContent;
     document.getElementById('tournext').click();
+    await new Promise(r => setTimeout(r, 450));
     const step2 = document.getElementById('tourstep').textContent;
     const stop2 = document.getElementById('tourstop').textContent;
     const hash = location.hash;
     const tourOn = document.getElementById('tourbar').classList.contains('on');
     const panelOn = document.getElementById('panel').classList.contains('open');
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) }; };
+    const tourRect = rect(document.getElementById('tourbar'));
+    const panelRect = rect(document.getElementById('panel'));
+    const h1Rect = rect(document.getElementById('p-title'));
+    const bodyRect = rect(document.querySelector('#panel .body'));
+    const legOp = getComputedStyle(document.getElementById('legend')).opacity;
     stopTour();
-    return { step1, stop1, step2, stop2, hash, tourOn, panelOn };
+    return { step1, stop1, step2, stop2, hash, tourOn, panelOn, tourRect, panelRect, h1Rect, bodyRect, legOp };
   })()`);
-  console.log('  tour:', tourRes);
+  console.log('  tour:', { step1: tourRes.step1, stop1: tourRes.stop1, step2: tourRes.step2, stop2: tourRes.stop2, tourRight: Math.round(tourRes.tourRect.right), panelLeft: Math.round(tourRes.panelRect.left), h1Top: Math.round(tourRes.h1Rect.top), bodyTop: Math.round(tourRes.bodyRect.top) });
   assert(tourRes.tourOn && tourRes.panelOn, 'tour bar & article panel opened');
   assert(tourRes.stop1 !== tourRes.stop2, 'tournext advances stop');
   assert(tourRes.hash.includes('/tour=vietnam/1'), 'hash updated with tour & step');
+  assert(tourRes.tourRect.right <= tourRes.panelRect.left + 1, 'tourbar clears panel on desktop');
+  assert(tourRes.h1Rect.height >= 20 && tourRes.h1Rect.top >= tourRes.bodyRect.top - 2, 'article h1 is visible and unclipped');
+  assert(tourRes.legOp === '0', 'legend hides during tour');
 
   console.log('3b) GIS / HCMC planning overlay check...');
   const gisRes = await cdp.evalJS(`(() => {
@@ -245,24 +261,31 @@ try {
 
   console.log('5) Mobile 390x844 layout check...');
   await navigateAndWait(`${base}/index.html`, 390, 844);
-  const mobRes = await cdp.evalJS(`(() => {
+  const mobRes = await cdp.evalJS(`(async () => {
     startTour('silk', 0);
+    await new Promise(r => setTimeout(r, 450));
     const tb = document.getElementById('tourbar').getBoundingClientRect();
-    stopTour();
-    setGisOpen(true);
+    const pn = document.getElementById('panel').getBoundingClientRect();
+    document.getElementById('gisbtn').click();
+    await new Promise(r => setTimeout(r, 450));
     const gb = document.getElementById('gisbar').getBoundingClientRect();
+    const panelClosedOnGis = !document.getElementById('panel').classList.contains('open');
+    const gisState = gisOpen;
     setGisOpen(false);
     return {
       docW: document.documentElement.scrollWidth,
       winW: window.innerWidth,
-      tourW: Math.round(tb.width),
-      gisW: Math.round(gb.width),
+      winH: window.innerHeight,
+      tourTop: Math.round(tb.top), tourBottom: Math.round(tb.bottom), tourW: Math.round(tb.width),
+      panelTop: Math.round(pn.top),
+      gisTop: Math.round(gb.top), gisBottom: Math.round(gb.bottom), gisW: Math.round(gb.width),
+      panelClosedOnGis, gisState,
     };
   })()`);
   console.log('  mobile:', mobRes);
   assert(mobRes.docW <= mobRes.winW, 'no horizontal overflow on 390px');
-  assert(mobRes.tourW <= mobRes.winW, 'tourbar fits inside 390px');
-  assert(mobRes.gisW <= mobRes.winW, 'gisbar fits inside 390px');
+  assert(mobRes.tourW <= mobRes.winW && mobRes.tourTop >= 45 && mobRes.tourBottom <= mobRes.panelTop + 2, 'tourbar docked cleanly above panel on 390px');
+  assert(mobRes.gisState && mobRes.panelClosedOnGis && mobRes.gisW <= mobRes.winW && mobRes.gisTop > 0 && mobRes.gisBottom <= mobRes.winH, 'gisbar opens visibly on 390px');
 
   console.log('6) file:// compatibility check...');
   const fileUrl = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');

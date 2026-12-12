@@ -120,6 +120,7 @@
   #menubtn .ico{font-size:15px}
   /* tools menu (open one feature at a time → less clutter, less lag) */
   #menu{position:absolute;z-index:9;top:62px;right:14px;width:min(288px,calc(100vw - 28px));
+    max-height:calc(100vh - 80px);overflow-y:auto;
     background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(16px);
     box-shadow:0 22px 60px rgba(0,0,0,.5);padding:8px;display:none;flex-direction:column;gap:3px}
   #menu.open{display:flex}
@@ -214,10 +215,16 @@
   #gisbar .gop{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--muted)}
   #gisbar .gop input{width:78px;accent-color:var(--accent)}
   #gisbar .gnote{font-size:11.5px;color:var(--muted);line-height:1.35}
+  body.touron #legend,body.gison #legend,body.touron #hint,body.gison #hint{opacity:0;pointer-events:none}
+  @media(min-width:760px){
+    body.panelopen :is(#tourbar,#gisbar,#timebar,#hint){
+      left:calc((100vw - min(420px,92vw)) / 2);
+      max-width:calc(100vw - min(420px,92vw) - 36px);
+    }
+  }
   @media(max-width:620px){
     #gisbar{padding:10px 12px;bottom:calc(12px + env(safe-area-inset-bottom))}
     body.panelopen #gisbar{transform:translateX(-50%) translateY(220%)}
-    body.gison #legend{opacity:0;pointer-events:none}
   }
 
   /* guided tour bar (bottom) */
@@ -243,9 +250,10 @@
   #tourbar .tpbtn:hover{border-color:var(--accent);color:var(--accent)}
   #tourbar .tpbtn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
   @media(max-width:620px){
-    #tourbar{padding:10px 12px;bottom:calc(12px + env(safe-area-inset-bottom))}
-    body.panelopen #tourbar{transform:translateX(-50%) translateY(200%)}
-    body.touron #legend{opacity:0;pointer-events:none}
+    #tourbar{top:58px;bottom:auto;padding:9px 12px;transform:translateX(-50%) translateY(-160%)}
+    #tourbar.on{transform:translateX(-50%)}
+    body.touron #panel{height:calc(100vh - 196px)}
+    body.touron #featured{display:none}
   }
 
   /* time slider (bottom) */
@@ -296,10 +304,10 @@
   #tip img{display:none;width:100%;height:88px;object-fit:cover;border-radius:6px;margin-top:6px}
 
   /* hint */
-  #hint{position:absolute;z-index:4;left:50%;bottom:26px;transform:translateX(-50%);
+  #hint{position:absolute;z-index:4;left:50%;bottom:60px;transform:translateX(-50%);
     background:var(--panel);border:1px solid var(--line);border-radius:999px;
     padding:9px 18px;font-size:13px;color:var(--muted);backdrop-filter:blur(10px);
-    transition:opacity .4s;pointer-events:none}
+    transition:opacity .4s;pointer-events:none;white-space:nowrap}
   #hint b{color:var(--accent)}
 
   /* featured place of the day (slim pill below the bar) */
@@ -325,7 +333,7 @@
     transform:translateX(105%);transition:transform .35s cubic-bezier(.4,0,.2,1);
     display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
   #panel.open{transform:none}
-  #panel .hero{height:190px;background:#e7e1d4;background-size:cover;background-position:center;
+  #panel .hero{height:175px;background:#e7e1d4;background-size:cover;background-position:center;
     position:relative;flex:none}
   #panel .hero::after{content:"";position:absolute;inset:0;
     background:linear-gradient(to bottom,transparent 40%,var(--panel))}
@@ -333,9 +341,9 @@
   #close{position:absolute;top:12px;right:12px;z-index:2;all:unset;cursor:pointer;
     width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.45);text-align:center;
     line-height:32px;font-size:18px;color:#fff}
-  #panel .body{padding:0 22px 24px;overflow:auto}
-  #panel h1{font-family:var(--serif);font-weight:500;font-size:26px;margin:-32px 0 4px;
-    position:relative;line-height:1.18}
+  #panel .body{padding:6px 22px 24px;overflow:auto}
+  #panel h1{font-family:var(--serif);font-weight:600;font-size:26px;margin:0 0 6px;
+    position:relative;line-height:1.2}
   #panel .meta{font-size:12px;font-weight:600;color:var(--accent);margin-bottom:14px}
   #panel .extract{font-size:14.5px;line-height:1.7;color:#4a4641}
   .pactions{display:flex;gap:8px;align-items:center;margin-top:18px}
@@ -351,9 +359,9 @@
   #p-loc:empty{display:none}
   #p-loc{margin-top:20px}
   #p-loc .mini{position:relative;width:100%;max-width:236px;aspect-ratio:1;border-radius:12px;
-    overflow:hidden;border:1px solid var(--line);background:#11100c}
+    overflow:hidden;border:1px solid var(--line);background:#1b1610}
   #p-loc .mini-bg{position:absolute;inset:0;background:center/100% 100% no-repeat;
-    filter:invert(1) hue-rotate(180deg) brightness(.72) contrast(1.15) saturate(.6)}
+    filter:invert(1) hue-rotate(180deg) brightness(1.38) contrast(1.25) saturate(.75)}
   #p-loc .pin{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
     background:var(--accent);box-shadow:0 0 0 3px rgba(204,120,92,.4),0 0 10px var(--accent)}
   #p-loc .coords{margin-top:8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -967,9 +975,13 @@ window.map = map;   // expose for console debugging
 map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
 map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
 
-map.on('style.load',()=> map.setProjection({type:'globe'}));
-
-map.on('load',()=>{
+let layersInited=false;
+map.on('styleimagemissing',e=>{
+  if(!map.hasImage(e.id)) map.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)});
+});
+function initMapLayers(){
+  if(layersInited) return;
+  layersInited=true;
   map.addSource('esri',{type:'raster',tileSize:256,attribution:'© Esri, Maxar, Earthstar Geographics',
     tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']});
   map.addLayer({id:'satellite',type:'raster',source:'esri',layout:{visibility:satOn?'visible':'none'}});
@@ -1070,6 +1082,14 @@ map.on('load',()=>{
   PLACES=(window.WIKIGLOBE_PLACES&&window.WIKIGLOBE_PLACES.places)||[];
   PEOPLE=(window.WIKIGLOBE_PEOPLE&&window.WIKIGLOBE_PEOPLE.people)||[];
   refreshGlobalTier();
+  if(!CITIES.length){
+    window.addEventListener('DOMContentLoaded',()=>{
+      CITIES=(window.WIKIGLOBE_CITIES&&window.WIKIGLOBE_CITIES.cities)||[];
+      PLACES=(window.WIKIGLOBE_PLACES&&window.WIKIGLOBE_PLACES.places)||[];
+      PEOPLE=(window.WIKIGLOBE_PEOPLE&&window.WIKIGLOBE_PEOPLE.people)||[];
+      refreshGlobalTier(); updateTiers();
+    },{once:true});
+  }
 
   /* ----- time tier: dated historical events, colored by era (lazy-loaded) ----- */
   const YEAR_COLOR=['interpolate',['linear'],['get','year'],
@@ -1197,6 +1217,10 @@ map.on('load',()=>{
   }
   syncMenuState();
   initOnboard();
+}
+map.on('style.load',()=>{
+  map.setProjection({type:'globe'});
+  initMapLayers();
 });
 
 /* ---------- shareable URL: write #zoom/lat/lng/lang without history spam ---------- */
@@ -1852,6 +1876,7 @@ async function setTimeMode(on){
   timeMode=on;
   timetoggle.classList.toggle('on',on);
   if(on){
+    if(panel.classList.contains('open')) closePanel();
     if(gisOpen) setGisOpen(false);
     if(tourState) stopTour(true);
     if(evOn){ evOn=false; evbtn.classList.remove('on');
@@ -2495,7 +2520,7 @@ function stopTour(silent){
   document.getElementById('tourbar').classList.remove('on');
   renderTourMap();
   syncMenuState();
-  if(!silent) writeHash();
+  if(!silent){ updateTiers(); writeHash(); }
 }
 document.getElementById('tourbtn').onclick=()=>{ if(tourState) stopTour(); else startTour('silk',0); };
 document.getElementById('tourpills').addEventListener('click',e=>{
@@ -2512,7 +2537,7 @@ const gisbar=document.getElementById('gisbar'), gisop=document.getElementById('g
 function setGisOpen(on){
   gisOpen=on;
   if(on){
-    if(gisOpen) setGisOpen(false);
+    if(panel.classList.contains('open')) closePanel();
     if(tourState) stopTour(true);
     if(timeMode) setTimeMode(false);
   }
