@@ -31,7 +31,7 @@ const SCI = new Set(["Q3918", "Q14350", "Q7075", "Q31855"]);
 const MAIN_TYPES = Object.keys(TYPE_THEME).filter(q => !SCI.has(q)).map(q => "wd:" + q).join(" ");
 const SCI_TYPES  = [...SCI].map(q => "wd:" + q).join(" ");
 
-const langQuery = (lang, typesStr, minS) => `SELECT ?coord ?s ?t ?name WHERE {
+const langQuery = (lang, typesStr, minS) => `SELECT ?item ?coord ?s ?t ?name WHERE {
   VALUES ?t { ${typesStr} }
   ?item wdt:P31 ?t ; wdt:P625 ?coord ; wikibase:sitelinks ?s .
   FILTER(?s >= ${minS})
@@ -39,7 +39,7 @@ const langQuery = (lang, typesStr, minS) => `SELECT ?coord ?s ?t ?name WHERE {
 }`;
 
 const PT = /Point\(([-\d.]+) ([-\d.]+)\)/;
-const best = new Map(); // coord key → [lon,lat,sitelinks,{titles},Set<theme>]
+const best = new Map(); // QID key → [lon,lat,sitelinks,{titles},Set<theme>]
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 async function fetchRows(lang, typesStr, minS) {
   const url = "https://query.wikidata.org/sparql?" +
@@ -73,15 +73,16 @@ async function runSet(label, typesStr, minS) {
     await sleep(1500);   // pace requests so WDQS doesn't rate-limit us
     for (const r of rows) {
       const m = PT.exec(r.coord.value); if (!m) continue;
-    const lon = +(+m[1]).toFixed(4), lat = +(+m[2]).toFixed(4);
-    // Key on full precision: the same item has identical P625 across languages
-    // (so it still merges), but distinct nearby landmarks stay separate.
-    const sl = +r.s.value, key = `${lon},${lat}`;
-    const theme = TYPE_THEME[r.t.value.split("/").pop()];
-    let e = best.get(key);
-    if (!e) { e = [lon, lat, sl, {}, new Set()]; best.set(key, e); }
-    e[3][lang] = r.name.value;
-    if (theme) e[4].add(theme);
+      const lon = +(+m[1]).toFixed(4), lat = +(+m[2]).toFixed(4);
+      // Key by Wikidata QID so slight coordinate differences across P625 values
+      // or queries still merge into one canonical place.
+      const qid = r.item ? r.item.value.split("/").pop() : `${lon},${lat}`;
+      const sl = +r.s.value;
+      const theme = TYPE_THEME[r.t.value.split("/").pop()];
+      let e = best.get(qid);
+      if (!e) { e = [lon, lat, sl, {}, new Set()]; best.set(qid, e); }
+      e[3][lang] = r.name.value;
+      if (theme) e[4].add(theme);
       if (sl > e[2]) e[2] = sl;
     }
   }

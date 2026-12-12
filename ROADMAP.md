@@ -45,6 +45,7 @@ Mục tiêu: lấp **gap zoom trung gian** (z6–10 hiện chỉ có đô thị)
 - [x] ⭐ **Heatmap mật độ** ⏱️M — nút 🔥: ~39k điểm (cities+places+people) gộp thành dải nhiệt coral→vàng→trắng = "bản đồ văn minh"; legend vẫn lọc được; fade vào tầng live khi zoom sâu. *(xong)*
 - [x] 🔥 **⚡ Lớp trạm sạc EV — vertical mới** ⏱️L — nút ⚡: trạm sạc xe điện từ OpenStreetMap/Overpass theo viewport, cụm xanh lá, panel chi tiết (cổng Type 2/CCS/CHAdeMO, công suất kW, phí, ngày cập nhật, nút Chỉ đường). GET `?data=` + 3 mirror fallback né lỗi 406. **Hướng "lụm tiền toàn cục":** bản OSM để prove UX; moat thật = realtime availability + giá + booking qua partnership/API trả phí (sân B2B REALITECH). *(xong — MVP)*
 - [ ] ⭐ **Mở rộng tầng toàn cầu** ⏱️M — không chỉ đô thị: di sản UNESCO, núi, danh thắng, sân bay… (thêm `P31` vào `build-cities.mjs`).
+- [x] 💤 **Lớp phủ GIS / Quy hoạch** ⏱️M — nạp file GeoJSON hoặc URL tile `{z}/{x}/{y}` + thanh độ mờ + lối tắt cổng quy hoạch TP.HCM 2040. *(xong)*
 - [x] ⭐ **Đào sâu Việt Nam** ⏱️M — `vn-events.js` (22 sự kiện sử Việt verified) + toggle "🇻🇳 chỉ VN" lọc sự kiện theo vùng & khung VN. *(xong)*
 - [x] 🔥 **Phân lớp theo chủ đề** ⏱️L — mỗi điểm gắn lĩnh vực (Đô thị / Lịch sử / Văn hóa / Thiên nhiên / Khoa học) phân loại qua kiểu Wikidata; tô màu riêng; **legend = bộ lọc** bật/tắt từng lăng kính. Globe thành bản đồ tri thức đa lĩnh vực. *(xong)*
 - [ ] 💤 **Auto-rebuild `cities.js`** ⏱️S — GitHub Action cron hàng tháng chạy `build-cities.mjs` + commit.
@@ -56,7 +57,7 @@ Mục tiêu: giữ chân người dùng và lan toả.
 
 - [x] ⭐ **"✨ Khám phá ngẫu nhiên"** ⏱️S — bay cinematic tới một địa danh nổi bật bất kỳ (bias theo notability) & mở bài luôn. *(xong)*
 - [x] ⭐ **Địa điểm nổi bật trong ngày** ⏱️M — card ✨ deterministic theo ngày (bias notability), click bay tới + mở bài; hiện sau onboarding, tự ẩn 15s. *(xong)*
-- [ ] 💤 **Tour có chủ đề** ⏱️L — chuỗi điểm dẫn dắt (Con đường tơ lụa, kỳ quan cổ đại…).
+- [x] 💤 **Tour có chủ đề** ⏱️L — 4 hành trình dẫn dắt (Con đường Tơ lụa, Kỳ quan Thế giới, Di sản Việt Nam, Tri thức & Khoa học) với cung tròn lớn trên globe + `#tourbar`. *(xong)*
 - [ ] 💤 **Embed widget / iframe** ⏱️M — nhúng globe vào blog/báo.
 - [x] 💤 **Chia sẻ ảnh cảnh hiện tại** ⏱️M — export PNG có watermark + link. *(xong)*
 - [ ] 💤 **Analytics tôn trọng riêng tư** ⏱️S — Plausible/Umami đo lượt dùng.
