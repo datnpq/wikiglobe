@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = {
@@ -155,10 +155,15 @@ try {
     if (url.includes('index.html')) {
       let mapReady = false;
       for (let i = 0; i < 80; i++) {
+        if (cdp.events.some((e) => e.method === 'Runtime.exceptionThrown')) break;
         mapReady = await cdp.evalJS("typeof map !== 'undefined' && !!map.getSource('tour')");
         if (mapReady) break;
         await sleep(250);
       }
+      const earlyErrs = cdp.events
+        .filter((e) => e.method === 'Runtime.exceptionThrown')
+        .map((e) => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || 'exception');
+      assert(earlyErrs.length === 0, `Uncaught exceptions on ${url}: ${earlyErrs.join('; ')}`);
       assert(mapReady, `MapLibre style/sources did not initialize on ${url}`);
     }
     await sleep(600);
@@ -303,7 +308,7 @@ try {
   assert(mobRes.gisState && mobRes.panelClosedOnGis && mobRes.gisW <= mobRes.winW && mobRes.gisTop > 0 && mobRes.gisBottom <= mobRes.winH, 'gisbar opens visibly on 390px');
 
   console.log('6) file:// compatibility check...');
-  const fileUrl = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
+  const fileUrl = pathToFileURL(path.join(ROOT, 'index.html')).href;
   await navigateAndWait(fileUrl, 1280, 800);
   const fileRes = await cdp.evalJS(`({
     cities: (window.WIKIGLOBE_CITIES?.cities || []).length,

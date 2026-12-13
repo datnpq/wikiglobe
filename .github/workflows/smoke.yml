@@ -18,4 +18,11 @@ jobs:
         run: |
           which google-chrome || which chromium || true
           (google-chrome --version || chromium --version || true)
-          node scripts/smoke-test.mjs
+          set -o pipefail
+          node scripts/smoke-test.mjs 2>&1 | tee smoke.log
+      - name: Upload smoke log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: smoke.log
