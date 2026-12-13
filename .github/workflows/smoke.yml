@@ -14,5 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run WikiGlobe CDP smoke tests
-        run: node scripts/smoke-test.mjs
+      - name: Check Chrome & run WikiGlobe CDP smoke tests
+        run: |
+          which google-chrome || which chromium || true
+          (google-chrome --version || chromium --version || true)
+          node scripts/smoke-test.mjs

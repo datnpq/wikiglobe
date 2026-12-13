@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,6 +29,12 @@ function findBrowser() {
     '/usr/bin/chromium-browser',
   ].filter(Boolean);
   for (const c of candidates) if (fs.existsSync(c)) return c;
+  for (const cmd of ['google-chrome', 'chromium', 'chromium-browser']) {
+    try {
+      const p = execFileSync('which', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      if (p && fs.existsSync(p)) return p;
+    } catch {}
+  }
   const pwDir = path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright');
   if (fs.existsSync(pwDir)) {
     for (const d of fs.readdirSync(pwDir).sort().reverse()) {
@@ -102,29 +108,33 @@ const browserExe = findBrowser();
 const { srv, port } = await startStaticServer();
 const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wg-smoke-'));
 const dbgPort = 9220 + Math.floor(Math.random() * 500);
+const chromeStderr = [];
+const glFlags = process.platform === 'win32'
+  ? ['--disable-gpu', '--enable-unsafe-swiftshader']
+  : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const proc = spawn(browserExe, [
   '--headless=new',
   '--no-sandbox',
   '--disable-dev-shm-usage',
-  '--enable-unsafe-swiftshader',
-  '--disable-gpu',
+  ...glFlags,
   `--remote-debugging-port=${dbgPort}`,
   `--user-data-dir=${userDataDir}`,
   'about:blank',
-], { stdio: 'ignore' });
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+proc.stderr.on('data', (d) => chromeStderr.push(d.toString()));
 
 let cdp;
 try {
   let wsUrl = '';
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`)).json();
       const page = list.find((t) => t.type === 'page');
       if (page) { wsUrl = page.webSocketDebuggerUrl; break; }
     } catch {}
-    await sleep(200);
+    await sleep(250);
   }
-  if (!wsUrl) throw new Error('Timed out waiting for CDP target');
+  if (!wsUrl) throw new Error('Timed out waiting for CDP target. Chrome stderr:\n' + chromeStderr.join('').slice(-1500));
   cdp = new CDPClient(wsUrl);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
@@ -143,11 +153,13 @@ try {
       await sleep(150);
     }
     if (url.includes('index.html')) {
-      for (let i = 0; i < 50; i++) {
-        const mapReady = await cdp.evalJS("typeof map !== 'undefined' && !!map.getSource('tour')");
+      let mapReady = false;
+      for (let i = 0; i < 80; i++) {
+        mapReady = await cdp.evalJS("typeof map !== 'undefined' && !!map.getSource('tour')");
         if (mapReady) break;
-        await sleep(200);
+        await sleep(250);
       }
+      assert(mapReady, `MapLibre style/sources did not initialize on ${url}`);
     }
     await sleep(600);
     const runtimeErrs = cdp.events
