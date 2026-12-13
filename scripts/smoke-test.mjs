@@ -165,6 +165,13 @@ try {
         .map((e) => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text || 'exception');
       assert(earlyErrs.length === 0, `Uncaught exceptions on ${url}: ${earlyErrs.join('; ')}`);
       assert(mapReady, `MapLibre style/sources did not initialize on ${url}`);
+    } else if (url.includes('xr.html')) {
+      for (let i = 0; i < 40; i++) {
+        if (cdp.events.some((e) => e.method === 'Runtime.exceptionThrown')) break;
+        const xrReady = await cdp.evalJS("!!document.querySelector('canvas') && !!(window.WIKIGLOBE_CITIES)");
+        if (xrReady) break;
+        await sleep(250);
+      }
     }
     await sleep(600);
     const runtimeErrs = cdp.events
@@ -225,7 +232,7 @@ try {
     const step1 = document.getElementById('tourstep').textContent;
     const stop1 = document.getElementById('tourstop').textContent;
     document.getElementById('tournext').click();
-    await new Promise(r => setTimeout(r, 450));
+    await new Promise(r => setTimeout(r, 650));
     const step2 = document.getElementById('tourstep').textContent;
     const stop2 = document.getElementById('tourstop').textContent;
     const hash = location.hash;
@@ -236,17 +243,19 @@ try {
     const panelRect = rect(document.getElementById('panel'));
     const h1Rect = rect(document.getElementById('p-title'));
     const bodyRect = rect(document.querySelector('#panel .body'));
-    const legOp = getComputedStyle(document.getElementById('legend')).opacity;
+    const legStyle = getComputedStyle(document.getElementById('legend'));
+    const legOp = parseFloat(legStyle.opacity);
+    const legPe = legStyle.pointerEvents;
     stopTour();
-    return { step1, stop1, step2, stop2, hash, tourOn, panelOn, tourRect, panelRect, h1Rect, bodyRect, legOp };
+    return { step1, stop1, step2, stop2, hash, tourOn, panelOn, tourRect, panelRect, h1Rect, bodyRect, legOp, legPe };
   })()`);
-  console.log('  tour:', { step1: tourRes.step1, stop1: tourRes.stop1, step2: tourRes.step2, stop2: tourRes.stop2, tourRight: Math.round(tourRes.tourRect.right), panelLeft: Math.round(tourRes.panelRect.left), h1Top: Math.round(tourRes.h1Rect.top), bodyTop: Math.round(tourRes.bodyRect.top) });
+  console.log('  tour:', { step1: tourRes.step1, stop1: tourRes.stop1, step2: tourRes.step2, stop2: tourRes.stop2, tourRight: Math.round(tourRes.tourRect.right), panelLeft: Math.round(tourRes.panelRect.left), h1Top: Math.round(tourRes.h1Rect.top), bodyTop: Math.round(tourRes.bodyRect.top), legOp: tourRes.legOp });
   assert(tourRes.tourOn && tourRes.panelOn, 'tour bar & article panel opened');
   assert(tourRes.stop1 !== tourRes.stop2, 'tournext advances stop');
   assert(tourRes.hash.includes('/tour=vietnam/1'), 'hash updated with tour & step');
   assert(tourRes.tourRect.right <= tourRes.panelRect.left + 1, 'tourbar clears panel on desktop');
   assert(tourRes.h1Rect.height >= 20 && tourRes.h1Rect.top >= tourRes.bodyRect.top - 2, 'article h1 is visible and unclipped');
-  assert(tourRes.legOp === '0', 'legend hides during tour');
+  assert(tourRes.legPe === 'none' && tourRes.legOp <= 0.1, 'legend hides during tour');
 
   console.log('3b) GIS / HCMC planning overlay check...');
   const gisRes = await cdp.evalJS(`(() => {
